@@ -10,6 +10,7 @@ import {
   FiCode,
   FiDatabase,
   FiInbox,
+  FiLayers,
   FiFileText,
   FiMessageCircle,
   FiRefreshCw,
@@ -243,6 +244,15 @@ export default function IntegracoesPage() {
             status="Gerenciamento"
             available
             onOpen={() => router.push("/integracoes/blog")}
+          />
+          <IntegrationCard
+            id="integration-institutional-site"
+            icon={<FiLayers aria-hidden="true" />}
+            name="Site institucional"
+            description="Edite o carrossel, crie seções com texto, imagens e vídeos e publique o conteúdo das páginas institucionais."
+            status="Gerenciamento"
+            available
+            onOpen={() => router.push("/integracoes/site-institucional")}
           />
           <IntegrationCard
             icon={<FiMessageCircle aria-hidden="true" />}

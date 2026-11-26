@@ -16,16 +16,27 @@ export default function ArticleInformation({ article, categories, authors, exist
   const trailerError = 'Use um link HTTPS do YouTube: youtube.com/watch?v=… ou youtu.be/… com um vídeo válido.';
   useEffect(() => { trailerInput.current?.setCustomValidity(isSupportedTrailerUrl(trailerUrl) ? '' : trailerError); }, [trailerUrl]);
   function patchArtwork(value: Partial<NonNullable<Article['spotlight']>>) {
-    onChange(current => ({ spotlight: { title: current.title, poster: '', ...current.spotlight, ...value } }));
+    onChange(current => ({
+      spotlight: {
+        title: current.spotlight?.title || '',
+        poster: current.spotlight?.poster || '',
+        ...current.spotlight,
+        ...value,
+      },
+    }));
   }
   function changeTitle(title: string) {
-    onChange({ title, ...(!existing && !article.createdAt ? { slug: slugify(title) } : {}), ...(article.spotlight && (!article.spotlight.title || article.spotlight.title === article.title) ? { spotlight: { ...article.spotlight, title } } : {}) });
+    onChange({ title, ...(!existing && !article.createdAt ? { slug: slugify(title) } : {}) });
   }
   return <div className={styles.layout} data-ui="blog-article-information">
     <div className={styles.detailsGrid}>
       <section className={styles.section} aria-labelledby="article-details-title">
         <header className={styles.sectionHeader}><span className={styles.sectionIcon}><FiFileText aria-hidden="true" /></span><div><h2 id="article-details-title">Sobre o artigo</h2><p>Apresente a história que você quer contar.</p></div></header>
         <div className={styles.fields}>
+          <label htmlFor="article-work-title">Nome da obra (filme, série ou jogo)
+            <input id="article-work-title" data-testid="article-work-title" maxLength={200} placeholder="Ex.: A Odisseia" value={article.spotlight?.title || ''} onChange={e => patchArtwork({ title: e.target.value })} aria-describedby="article-work-title-hint" />
+          </label>
+          <small id="article-work-title-hint">Esse nome aparece no título do destaque mobile do Blog. Se ficar vazio, será usado o título do artigo.</small>
           <label>Título do artigo *<input required maxLength={200} placeholder="Dê um título ao seu artigo" value={article.title} onChange={e => changeTitle(e.target.value)} /></label>
           <label>Resumo<textarea maxLength={1000} rows={5} placeholder="Uma breve apresentação para despertar a curiosidade de quem vai ler." value={article.summary} onChange={e => onChange({ summary: e.target.value })} /></label>
           <div className={styles.fieldHint}><span>Uma apresentação curta para os cards e destaques.</span><span>{article.summary.length}/1000</span></div>

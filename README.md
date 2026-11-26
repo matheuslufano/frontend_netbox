@@ -2,6 +2,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+O editor `/integracoes/site-institucional` administra os slides e seções publicadas do site Netbox. Ele usa as rotas autenticadas do backend e a migração aditiva `20261125120000_institutional_site_content`; detalhes no [guia do editor institucional](src/app/integracoes/site-institucional/README.md).
+
 A aba **Desempenho** do Blog usa analytics reais com períodos, comparação, gráficos e detalhamento por artigo. Veja [arquitetura e uso](docs/blog-analytics.md).
 
 O painel `/integracoes/blog` tem grade de quatro colunas no desktop grande, indicadores compactos, menu por clique direito/três pontos e paginação de 12/24/48 itens. Duplicação, publicação e exclusão usam a API real com confirmação e controle de revisão. Veja [documentação do Blog](src/app/integracoes/blog/README.md#painel-de-artigos).
