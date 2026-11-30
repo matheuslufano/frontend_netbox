@@ -10,6 +10,7 @@ import type { Article, Catalog, CatalogFilters as Filters, Category } from './ty
 import { isArticlePublic, publicArticleUrl } from './catalogUtils';
 import Categories from './components/Categories';
 import CatalogMetrics from './components/CatalogMetrics';
+import FeaturedArticlesSection from './components/FeaturedArticlesSection';
 import CatalogFilters from './components/CatalogFilters';
 import CatalogArticleCard from './components/CatalogArticleCard';
 import CatalogActionMenu, { type CatalogAction, type MenuAnchor } from './components/CatalogActionMenu';
@@ -109,7 +110,7 @@ export default function BlogPage() {
     }} />
     </section>
     <section id="blog-panel-analytics" role="tabpanel" aria-labelledby="blog-tab-analytics" hidden={tab!=='analytics'}>{analyticsMounted&&<AnalyticsDashboard/>}</section>
-    <section id="blog-panel-themes" role="tabpanel" aria-labelledby="blog-tab-themes" hidden={tab!=='themes'}>{themesMounted&&<ThemeSettings/>}</section>
+    <section id="blog-panel-themes" role="tabpanel" aria-labelledby="blog-tab-themes" hidden={tab!=='themes'}>{themesMounted&&<><FeaturedArticlesSection categories={categories}/><ThemeSettings/></>}</section>
     {menu && <CatalogActionMenu article={menu.article} anchor={menu.anchor} onClose={closeMenu} onAction={(kind, article) => { void action(kind, article); }} />}
   </main>;
 }

@@ -9,6 +9,8 @@ export type Article = {
   authorUser?: { photoUrl: string | null };
   /** Original artwork is separate from the horizontal cover used by slides and article cards. */
   spotlight?: { title: string; poster: string; posterAlt?: string; trailerUrl?: string } | null;
+  featured?: boolean;
+  featuredPosition?: number | null;
   status: 'draft' | 'published' | 'archived' | 'demo'; revision: number; publishedRevision?: number;
   createdAt: string; updatedAt: string; publishedAt: string; syncedAt?: string; syncError?: string;
 };

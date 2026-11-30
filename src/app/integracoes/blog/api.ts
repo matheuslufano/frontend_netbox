@@ -18,6 +18,7 @@ export const blogApi = {
   list: async (params: Record<string, string | number>, signal?: AbortSignal) => (await api.get<Catalog>(`${base}/articles`, { params, signal })).data,
   categories: async () => (await api.get<Category[]>(`${base}/categories`)).data,
   article: async (id: string) => (await api.get<Article>(`${base}/articles/${id}`)).data,
+  saveFeaturedSelection: async (changes: Array<{ id: string; revision: number; featured: boolean; position?: number }>) => (await api.post<Article[]>(`${base}/articles/featured-selection`, { changes })).data,
   save: async (article: Article, creating: boolean) => (await (creating ? api.post<Article>(`${base}/articles`, article) : api.put<Article>(`${base}/articles/${article.id}`, article))).data,
   publish: async (article: Article, action: string) => (await api.post<Article>(`${base}/articles/${article.id}/publication`, { revision: article.revision, action })).data,
   duplicate: async (article: Article, id: string) => (await api.post<Article>(`${base}/articles/${article.id}/duplicate`, { revision: article.revision, id })).data,

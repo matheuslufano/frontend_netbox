@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  LuCheck,
   LuExternalLink,
   LuGift,
   LuGlobe,
@@ -210,265 +209,224 @@ export default function ThemeSettings() {
         configuration &&
         draft && (
           <>
-            <div className={styles.workspace}>
-              <aside
-                className={styles.sidebar}
-                aria-label="Configurações do tema"
+            <div id="seasonal-theme-configuration" className={styles.configurationBar}>
+              <div
+                className={styles.destination}
+                role="group"
+                aria-label="Site que deseja configurar"
               >
-                <div className={styles.sidebarHeading}>
-                  <span className={styles.sectionEyebrow}>01 / DESTINO</span>
-                  <h2>Onde aplicar o tema?</h2>
-                  <p>Selecione qual página você deseja personalizar.</p>
-                </div>
-                <div
-                  className={styles.destination}
-                  role="group"
-                  aria-label="Site que deseja configurar"
-                >
-                  {(["blog", "institutional"] as const).map((destination) => (
-                    <button
-                      id={`theme-scope-${destination}`}
-                      key={destination}
-                      type="button"
-                      aria-pressed={scope === destination}
-                      onClick={() => {
-                        setScope(destination);
-                        setMessage("");
-                      }}
-                      disabled={saving}
-                    >
-                      {scopeNames[destination]}
-                      <span>
-                        {configuration?.settings.find(
-                          (setting) => setting.scope === destination,
-                        )?.enabled
-                          ? "Tema ativo"
-                          : "Sem tema ativo"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <div className={styles.sidebarHeading}>
-                  <span className={styles.sectionEyebrow}>02 / ATIVAÇÃO</span>
-                  <h2>Personalização</h2>
-                </div>
-                <div className={styles.activation}>
-                  <div>
-                    <strong>{scopeNames[scope]}</strong>
-                    <p>
-                      {draft.enabled
-                        ? `${theme?.name || "Tema"} selecionado${dirty ? " — alteração ainda não salva" : ""}.`
-                        : "As decorações comemorativas estão desativadas."}
-                    </p>
-                  </div>
-                  <label htmlFor="theme-enabled-toggle">
-                    <input
-                      id="theme-enabled-toggle"
-                      type="checkbox"
-                      checked={draft.enabled}
-                      disabled={saving || !configuration.canManage}
-                      onChange={(event) =>
-                        edit({ enabled: event.target.checked })
-                      }
-                    />
-                    Ativar tema
-                  </label>
+                {(["blog", "institutional"] as const).map((destination) => (
                   <button
-                    id="theme-save-settings"
-                    className={styles.save}
+                    id={`theme-scope-${destination}`}
+                    key={destination}
                     type="button"
-                    disabled={saving || !dirty || !configuration.canManage}
-                    onClick={() => void save()}
+                    aria-pressed={scope === destination}
+                    onClick={() => {
+                      setScope(destination);
+                      setMessage("");
+                    }}
+                    disabled={saving}
                   >
-                    <LuSave aria-hidden="true" />
-                    {saving ? "Salvando…" : "Salvar alterações"}
+                    {scopeNames[destination]}
+                    <span>
+                      {configuration.settings.find(
+                        (setting) => setting.scope === destination,
+                      )?.enabled
+                        ? "Tema ativo"
+                        : "Sem tema ativo"}
+                    </span>
                   </button>
-                </div>
-                {!configuration.canManage && (
-                  <p className={styles.notice}>
-                    Você pode visualizar os temas. A ativação e desativação
-                    estão disponíveis para administradores e gestores.
+                ))}
+              </div>
+              <div className={styles.activation}>
+                {(draft.enabled || dirty) && (
+                  <p>
+                    {[draft.enabled ? theme?.name || "Tema selecionado" : null,
+                      dirty ? "Alterações pendentes" : null].filter(Boolean).join(" · ")}
                   </p>
                 )}
-                <div className={styles.sidebarHeading}>
-                  <span className={styles.sectionEyebrow}>03 / OCASIÃO</span>
-                  <h2>Escolha a ocasião</h2>
+                <label htmlFor="theme-enabled-toggle">
+                  <input
+                    id="theme-enabled-toggle"
+                    type="checkbox"
+                    checked={draft.enabled}
+                    disabled={saving || !configuration.canManage}
+                    onChange={(event) =>
+                      edit({ enabled: event.target.checked })
+                    }
+                  />
+                  Ativar tema
+                </label>
+                <button
+                  id="theme-save-settings"
+                  className={styles.save}
+                  type="button"
+                  disabled={saving || !dirty || !configuration.canManage}
+                  onClick={() => void save()}
+                >
+                  <LuSave aria-hidden="true" />
+                  {saving ? "Salvando…" : "Salvar alterações"}
+                </button>
+              </div>
+            </div>
+            {!configuration.canManage && (
+              <p className={styles.notice}>
+                Apenas administradores e gestores podem alterar o tema.
+              </p>
+            )}
+            <fieldset className={styles.catalog} id="seasonal-theme-catalog">
+              <legend className={styles.visuallyHidden}>Escolha a ocasião</legend>
+              <div className={styles.catalogRail}>
+                {configuration.catalog.map((item: SeasonalTheme) => {
+                  const Icon = effectIcons[item.effect];
+                  return (
+                    <label
+                      key={item.id}
+                      htmlFor={`seasonal-theme-${item.id}`}
+                      className={styles.themeCard}
+                      data-selected={draft.themeId === item.id}
+                    >
+                      <input
+                        id={`seasonal-theme-${item.id}`}
+                        type="radio"
+                        name="seasonal-theme-preset"
+                        value={item.id}
+                        checked={draft.themeId === item.id}
+                        disabled={saving}
+                        onChange={() =>
+                          edit({ themeId: item.id, enabled: true })
+                        }
+                      />
+                      <span className={styles.themeIcon}>
+                        <Icon aria-hidden="true" />
+                      </span>
+                      <span>
+                        <strong>{item.name}</strong>
+                        <small>{item.occasion}</small>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <section
+              className={styles.preview}
+              id="seasonal-theme-preview"
+              aria-labelledby="theme-preview-heading"
+            >
+              <header className={styles.previewHeader}>
+                <div>
+                  <h2 id="theme-preview-heading">
+                    Prévia do {scopeNames[scope]}
+                  </h2>
                   <p>
-                    Escolha uma decoração e acompanhe o resultado na prévia.
+                    {draft.enabled ? theme?.name : "Visual habitual"} ·
+                    nenhuma alteração é salva pela prévia
                   </p>
                 </div>
-                <fieldset
-                  className={styles.catalog}
-                  id="seasonal-theme-catalog"
+                <a
+                  id="theme-open-preview"
+                  href={preview.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir prévia em outra aba"
                 >
-                  <legend className={styles.visuallyHidden}>
-                    Escolha a ocasião
-                  </legend>
-                  {configuration.catalog.map((item: SeasonalTheme) => {
-                    const Icon = effectIcons[item.effect];
-                    return (
-                      <label
-                        key={item.id}
-                        htmlFor={`seasonal-theme-${item.id}`}
-                        className={styles.themeCard}
-                        data-selected={draft.themeId === item.id}
-                        style={
-                          {
-                            "--theme-swatch":
-                              item.colors[0] === "#ffffff"
-                                ? "#b8d7e8"
-                                : item.colors[0],
-                          } as CSSProperties
-                        }
-                      >
-                        <input
-                          id={`seasonal-theme-${item.id}`}
-                          type="radio"
-                          name="seasonal-theme-preset"
-                          value={item.id}
-                          checked={draft.themeId === item.id}
-                          disabled={saving}
-                          onChange={() =>
-                            edit({ themeId: item.id, enabled: true })
-                          }
-                        />
-                        <span className={styles.themeIcon}>
-                          <Icon aria-hidden="true" />
-                        </span>
-                        <span>
-                          <strong>{item.name}</strong>
-                          <small>{item.occasion}</small>
-                          <span className={styles.description}>
-                            {item.description}
-                          </span>
-                        </span>
-                        {draft.themeId === item.id && (
-                          <LuCheck aria-hidden="true" />
-                        )}
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              </aside>
-              <section
-                className={styles.preview}
-                id="seasonal-theme-preview"
-                aria-labelledby="theme-preview-heading"
+                  <LuExternalLink aria-hidden="true" />
+                </a>
+              </header>
+              <div
+                id="theme-preview-controls"
+                data-destination={previewDestination}
+                className={styles.previewControls}
+                role="group"
+                aria-label="Opções da prévia"
               >
-                <header className={styles.previewHeader}>
-                  <div>
-                    <h2 id="theme-preview-heading">
-                      Prévia do {scopeNames[scope]}
-                    </h2>
-                    <p>
-                      {draft.enabled ? theme?.name : "Visual habitual"} ·
-                      nenhuma alteração é salva pela prévia
-                    </p>
-                  </div>
-                  <a
-                    id="theme-open-preview"
-                    href={preview.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Abrir prévia em outra aba"
-                  >
-                    <LuExternalLink aria-hidden="true" />
-                  </a>
-                </header>
-                <div
-                  id="theme-preview-controls"
-                  data-destination={previewDestination}
-                  className={styles.previewControls}
-                  role="group"
-                  aria-label="Opções da prévia"
+                <button
+                  id="theme-preview-site-toggle"
+                  type="button"
+                  title={`Alternar para ${previewSites[nextPreviewDestination].label}`}
+                  aria-label={`Site da prévia: ${previewSite.label}. Alternar para ${previewSites[nextPreviewDestination].label}`}
+                  onClick={() =>
+                    setPreviewDestination(nextPreviewDestination)
+                  }
                 >
-                  <button
-                    id="theme-preview-site-toggle"
-                    type="button"
-                    title={`Alternar para ${previewSites[nextPreviewDestination].label}`}
-                    aria-label={`Site da prévia: ${previewSite.label}. Alternar para ${previewSites[nextPreviewDestination].label}`}
-                    onClick={() =>
-                      setPreviewDestination(nextPreviewDestination)
-                    }
-                  >
-                    <LuGlobe aria-hidden="true" />
-                    {previewSite.label}
-                  </button>
-                  <button
-                    id="theme-preview-desktop"
-                    type="button"
-                    aria-pressed={!mobile}
-                    onClick={() => setMobile(false)}
-                  >
-                    <LuMonitor aria-hidden="true" />
-                    Desktop
-                  </button>
-                  <button
-                    id="theme-preview-mobile"
-                    type="button"
-                    aria-pressed={mobile}
-                    onClick={() => setMobile(true)}
-                  >
-                    <LuSmartphone aria-hidden="true" />
-                    Celular
-                  </button>
-                  <button
-                    id="theme-preview-footer"
-                    type="button"
-                    aria-pressed={footerPreview}
-                    onClick={() => {
-                      setFooterPreview((value) => !value);
-                      setPreviewRevision((value) => value + 1);
-                    }}
-                  >
-                    Ver {footerPreview ? "início" : "rodapé"}
-                  </button>
-                  <button
-                    id="theme-refresh-preview"
-                    type="button"
-                    onClick={() => setPreviewRevision((value) => value + 1)}
-                    aria-label="Recarregar prévia"
-                  >
-                    <LuRefreshCw aria-hidden="true" />
-                  </button>
-                </div>
-                <div
-                  ref={previewStage}
-                  className={styles.previewStage}
-                  data-mobile={mobile}
+                  <LuGlobe aria-hidden="true" />
+                  {previewSite.label}
+                </button>
+                <button
+                  id="theme-preview-desktop"
+                  type="button"
+                  aria-pressed={!mobile}
+                  onClick={() => setMobile(false)}
+                >
+                  <LuMonitor aria-hidden="true" />
+                  Desktop
+                </button>
+                <button
+                  id="theme-preview-mobile"
+                  type="button"
+                  aria-pressed={mobile}
+                  onClick={() => setMobile(true)}
+                >
+                  <LuSmartphone aria-hidden="true" />
+                  Celular
+                </button>
+                <button
+                  id="theme-preview-footer"
+                  type="button"
+                  aria-pressed={footerPreview}
+                  onClick={() => {
+                    setFooterPreview((value) => !value);
+                    setPreviewRevision((value) => value + 1);
+                  }}
+                >
+                  Ver {footerPreview ? "início" : "rodapé"}
+                </button>
+                <button
+                  id="theme-refresh-preview"
+                  type="button"
+                  onClick={() => setPreviewRevision((value) => value + 1)}
+                  aria-label="Recarregar prévia"
+                >
+                  <LuRefreshCw aria-hidden="true" />
+                </button>
+              </div>
+              <div
+                ref={previewStage}
+                className={styles.previewStage}
+                data-mobile={mobile}
+                style={
+                  mobile
+                    ? undefined
+                    : {
+                        height: `${Math.min(1, previewWidth / 1280) * 900}px`,
+                      }
+                }
+              >
+                <iframe
+                  id="seasonal-theme-preview-frame"
+                  key={`${preview.href}-${previewRevision}`}
+                  title={`Prévia em ${previewSite.label} do ${scopeNames[scope]} com ${draft.enabled ? theme?.name : "tema desativado"}`}
+                  src={preview.href}
                   style={
                     mobile
                       ? undefined
                       : {
-                          height: `${Math.min(1, previewWidth / 1280) * 900}px`,
+                          width: "1280px",
+                          height: "900px",
+                          transform: `scale(${Math.min(1, previewWidth / 1280)})`,
                         }
                   }
-                >
-                  <iframe
-                    id="seasonal-theme-preview-frame"
-                    key={`${preview.href}-${previewRevision}`}
-                    title={`Prévia em ${previewSite.label} do ${scopeNames[scope]} com ${draft.enabled ? theme?.name : "tema desativado"}`}
-                    src={preview.href}
-                    style={
-                      mobile
-                        ? undefined
-                        : {
-                            width: "1280px",
-                            height: "900px",
-                            transform: `scale(${Math.min(1, previewWidth / 1280)})`,
-                          }
-                    }
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                  />
-                </div>
-                <p className={styles.previewNote}>
-                  A prévia usa {previewSite.label}. Alternar o endereço não
-                  altera as configurações salvas. Se ele não carregar neste
-                  quadro, use o botão para abrir em outra aba. Blog e
-                  institucional têm configurações independentes.
-                </p>
-              </section>
-            </div>
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                />
+              </div>
+              <p className={styles.previewNote}>
+                A prévia usa {previewSite.label}. Alternar o endereço não
+                altera as configurações salvas. Se ele não carregar neste
+                quadro, use o botão para abrir em outra aba. Blog e
+                institucional têm configurações independentes.
+              </p>
+            </section>
           </>
         )
       )}
