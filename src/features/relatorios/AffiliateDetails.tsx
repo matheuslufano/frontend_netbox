@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import type {
   ComponentType,
@@ -517,9 +518,15 @@ function RankingAffiliateAvatar({ affiliate }: { affiliate: AffiliateDetail }) {
   } as CSSProperties;
 
   return (
-    <span className={styles.rankingAvatar} style={avatarStyle}>
+    <Link
+      href={`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.affiliateId}`}
+      className={styles.rankingAvatar}
+      style={avatarStyle}
+      aria-label={`Abrir relatório de link individual de ${affiliate.affiliate}`}
+      title={`Abrir relatório de ${affiliate.affiliate}`}
+    >
       <Avatar name={affiliate.affiliate} photoUrl={photoUrl} alt={`Foto de ${affiliate.affiliate}`} />
-    </span>
+    </Link>
   );
 }
 
@@ -763,9 +770,15 @@ function AffiliateShowcaseAvatar({ block }: { block: AffiliateDetail }) {
 
   return (
     <div className={styles.showcaseAvatar}>
-      <div className={styles.showcaseAvatarCircle} style={avatarStyle}>
+      <Link
+        href={`/links-campanhas/relatorios/link?period=30&affiliateId=${block.affiliateId}`}
+        className={styles.showcaseAvatarCircle}
+        style={avatarStyle}
+        aria-label={`Abrir relatório de link individual de ${block.affiliate}`}
+        title={`Abrir relatório de ${block.affiliate}`}
+      >
         <Avatar name={block.affiliate} photoUrl={photoUrl} alt={`Foto de ${block.affiliate}`} className={styles.showcaseAvatarImage} />
-      </div>
+      </Link>
 
       <strong title={block.affiliate}>{block.affiliate}</strong>
       <span className={styles.showcaseAvatarHint}>
@@ -2118,28 +2131,40 @@ function AffiliateFilterPicker({
 
   return (
     <div className={styles.affiliateFilterPicker}>
-      <button
-        type="button"
-        className={styles.affiliateFilterTrigger}
-        onClick={() => setIsOpen((current) => !current)}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-      >
-        <span
-          className={cx(
-            styles.affiliateFilterAvatar,
-            selectedPhotoUrl && styles.affiliateFilterAvatarPhoto,
-          )}
-          style={selectedAvatarStyle}
+      <div className={styles.affiliateFilterTrigger}>
+        {selectedAffiliate ? (
+          <Link
+            href={`/links-campanhas/relatorios/link?period=30&affiliateId=${selectedAffiliate.affiliateId}`}
+            className={styles.affiliateFilterAvatarReportLink}
+            aria-label={`Abrir relatório de link individual de ${selectedAffiliate.affiliate}`}
+            title={`Abrir relatório de ${selectedAffiliate.affiliate}`}
+          >
+            <span
+              className={cx(
+                styles.affiliateFilterAvatar,
+                selectedPhotoUrl && styles.affiliateFilterAvatarPhoto,
+              )}
+              style={selectedAvatarStyle}
+            >
+              {!selectedPhotoUrl && selectedInitials}
+            </span>
+          </Link>
+        ) : (
+          <span className={styles.affiliateFilterAvatarAll}>T</span>
+        )}
+        <button
+          type="button"
+          className={styles.affiliateFilterTriggerAction}
+          onClick={() => setIsOpen((current) => !current)}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
         >
-          {!selectedPhotoUrl && selectedInitials}
-        </span>
-
-        <span className={styles.affiliateFilterTriggerText}>
-          <small>Afiliado</small>
-          <strong>{selectedName}</strong>
-        </span>
-      </button>
+          <span className={styles.affiliateFilterTriggerText}>
+            <small>Afiliado</small>
+            <strong>{selectedName}</strong>
+          </span>
+        </button>
+      </div>
 
       {isOpen && (
         <div className={styles.affiliateFilterDropdown} role="listbox">
@@ -2178,34 +2203,44 @@ function AffiliateFilterPicker({
               selectedAffiliateId === String(affiliate.affiliateId);
 
             return (
-              <button
+              <div
                 key={affiliate.affiliateId}
-                type="button"
                 className={cx(
                   styles.affiliateFilterButton,
                   isActive && styles.affiliateFilterButtonActive,
                 )}
-                onClick={() => selectAffiliate(String(affiliate.affiliateId))}
                 title={affiliate.affiliate}
-                role="option"
-                aria-selected={isActive}
               >
-                <Avatar
-                  name={affiliate.affiliate}
-                  photoUrl={photoUrl}
-                  alt={`Foto de ${affiliate.affiliate}`}
-                  className={cx(
-                    styles.affiliateFilterAvatar,
-                    photoUrl && styles.affiliateFilterAvatarPhoto,
-                  )}
-                  style={avatarStyle}
-                />
-
-                <span className={styles.affiliateFilterButtonText}>
-                  <strong>{affiliate.affiliate}</strong>
-                  <small>ID #{affiliate.affiliateId}</small>
-                </span>
-              </button>
+                <Link
+                  href={`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.affiliateId}`}
+                  className={styles.affiliateFilterAvatarReportLink}
+                  aria-label={`Abrir relatório de link individual de ${affiliate.affiliate}`}
+                  title={`Abrir relatório de ${affiliate.affiliate}`}
+                >
+                  <Avatar
+                    name={affiliate.affiliate}
+                    photoUrl={photoUrl}
+                    alt={`Foto de ${affiliate.affiliate}`}
+                    className={cx(
+                      styles.affiliateFilterAvatar,
+                      photoUrl && styles.affiliateFilterAvatarPhoto,
+                    )}
+                    style={avatarStyle}
+                  />
+                </Link>
+                <button
+                  type="button"
+                  className={styles.affiliateFilterOptionAction}
+                  onClick={() => selectAffiliate(String(affiliate.affiliateId))}
+                  role="option"
+                  aria-selected={isActive}
+                >
+                  <span className={styles.affiliateFilterButtonText}>
+                    <strong>{affiliate.affiliate}</strong>
+                    <small>ID #{affiliate.affiliateId}</small>
+                  </span>
+                </button>
+              </div>
             );
           })}
         </div>
@@ -2248,17 +2283,37 @@ function AffiliateReportProfile({
   return (
     <div className={styles.reportProfileCard}>
       <div className={styles.reportProfileAvatarRow}>
-        <Avatar
-          name={profileName}
-          photoUrl={photoUrl}
-          alt={`Foto de ${profileName}`}
-          className={cx(
-            styles.reportProfileAvatar,
-            photoUrl && styles.reportProfileAvatarPhoto,
-          )}
-          style={avatarStyle}
-          title={profileName}
-        />
+        {profileId ? (
+          <Link
+            href={`/links-campanhas/relatorios/link?period=30&affiliateId=${profileId}`}
+            aria-label={`Abrir relatório de link individual de ${profileName}`}
+            title={`Abrir relatório de ${profileName}`}
+          >
+            <Avatar
+              name={profileName}
+              photoUrl={photoUrl}
+              alt={`Foto de ${profileName}`}
+              className={cx(
+                styles.reportProfileAvatar,
+                photoUrl && styles.reportProfileAvatarPhoto,
+              )}
+              style={avatarStyle}
+              title={profileName}
+            />
+          </Link>
+        ) : (
+          <Avatar
+            name={profileName}
+            photoUrl={photoUrl}
+            alt={`Foto de ${profileName}`}
+            className={cx(
+              styles.reportProfileAvatar,
+              photoUrl && styles.reportProfileAvatarPhoto,
+            )}
+            style={avatarStyle}
+            title={profileName}
+          />
+        )}
       </div>
 
       <div className={styles.reportProfileInfo}>

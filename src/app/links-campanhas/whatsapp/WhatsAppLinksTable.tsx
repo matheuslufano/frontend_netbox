@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { FiCopy, FiEdit2, FiExternalLink, FiLayers, FiTrash2, FiX } from "react-icons/fi";
 import { Affiliate, WhatsAppLinkItem } from "@/lib/api";
+import Avatar from "@/components/profile/Avatar";
 import { maskBrazilianPhone, repairWhatsAppEmoji } from "./whatsappLink";
 import styles from "./whatsapp.module.css";
 
@@ -45,6 +46,7 @@ export default function WhatsAppLinksTable({ items, affiliates, onSaveEdit, onSa
   const [activeEditor, setActiveEditor] = useState<ActiveEditor | null>(null);
   const [preview, setPreview] = useState<WhatsAppLinkPreviewState | null>(null);
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const affiliatesById = new Map(affiliates.map((affiliate) => [affiliate.id, affiliate]));
 
   function cancelPreviewClose() {
     if (previewTimer.current) {
@@ -96,7 +98,31 @@ export default function WhatsAppLinksTable({ items, affiliates, onSaveEdit, onSa
                       <strong>{item.name}</strong>
                     </button>
                   </td>
-                  <td><strong>{item.affiliate.name}</strong><small>{item.affiliateCode}</small></td>
+                  <td>
+                    <div className={styles.affiliateIdentityCell}>
+                      <Link
+                        href={`/links-campanhas/relatorios/link?period=30&affiliateId=${item.affiliateId}&linkId=${item.link.id}`}
+                        className={styles.linkAffiliateAvatar}
+                        aria-label={`Ver desempenho do link ${item.name} de ${item.affiliate.name}`}
+                        title={`Ver desempenho do link ${item.name}`}
+                        data-testid={`whatsapp-link-affiliate-avatar-${item.id}`}
+                        data-affiliate-id={item.affiliateId}
+                        data-link-id={item.link.id}
+                      >
+                        <Avatar
+                          name={item.affiliate.name}
+                          photoUrl={affiliatesById.get(item.affiliateId)?.photoUrl}
+                          className={styles.linkAffiliateAvatarImage}
+                          alt={`Foto de perfil de ${item.affiliate.name}`}
+                          title={item.affiliate.name}
+                        />
+                      </Link>
+                      <span>
+                        <strong>{item.affiliate.name}</strong>
+                        <small>{item.affiliateCode}</small>
+                      </span>
+                    </div>
+                  </td>
                   <td className={styles.messageCell}>{repairWhatsAppEmoji(item.finalMessage)}</td>
                   <td>{item.whatsappNumber}</td>
                   <td>{new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))}</td>

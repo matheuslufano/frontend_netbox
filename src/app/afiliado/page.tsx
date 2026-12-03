@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import styles from "./menu.module.css";
 import workspaceStyles from "@/app/configuracoes/configuracoes.module.css";
 import conteine from "@/styles/components.module.css";
@@ -21,10 +21,12 @@ import {
 } from "@/lib/api";
 import { notify } from "@/lib/notifications/notify";
 import Avatar from "@/components/profile/Avatar";
+import AffiliateProfileEditor from "@/components/affiliates/AffiliateProfileEditor";
 
 type PhotoCrop = { target: "new" | "edit"; source: string; imageWidth: number; imageHeight: number; zoom: number; offsetX: number; offsetY: number };
 
 export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "edit" }) {
+  const router = useRouter();
   const query = useSearchParams();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -51,6 +53,7 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
   const [editPhotoUrl, setEditPhotoUrl] = useState("");
   const [photoCrop, setPhotoCrop] = useState<PhotoCrop | null>(null);
   const [monthlyRanking, setMonthlyRanking] = useState<ClickRankingItem[]>([]);
+  const [canEditCommercial, setCanEditCommercial] = useState(false);
   const photoDragStart = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
 
   async function refreshAffiliates() {
@@ -90,6 +93,14 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try { setCanEditCommercial(["ADMIN", "MANAGER"].includes(JSON.parse(localStorage.getItem("afiliados_netbox_user") || "null")?.role)); }
+      catch { setCanEditCommercial(false); }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -391,6 +402,36 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
     );
   }
 
+  if (view === "new") {
+    return <AffiliateProfileEditor
+      mode="create"
+      cities={cities}
+      canEditCommercial={canEditCommercial}
+      onCancel={() => router.push("/afiliado")}
+      onSaved={(created) => {
+        setAffiliates((current) => [created, ...current]);
+        router.push(`/afiliado/editar?affiliateId=${created.id}`);
+      }}
+    />;
+  }
+
+  const selectedAffiliateForEdit = affiliates.find((affiliate) => affiliate.id === editingId) || null;
+  if (view === "edit" && selectedAffiliateForEdit) {
+    return <AffiliateProfileEditor
+      key={selectedAffiliateForEdit.id}
+      mode="edit"
+      affiliate={selectedAffiliateForEdit}
+      cities={cities}
+      canEditCommercial={canEditCommercial}
+      onCancel={handleCancelEdit}
+      onSaved={(updated) => {
+        setAffiliates((current) => current.map((item) => item.id === updated.id ? updated : item));
+        handleCancelEdit();
+      }}
+      onDelete={() => { void handleDelete(selectedAffiliateForEdit); }}
+    />;
+  }
+
   return (
     <div className={`${conteine.contreine} ${styles.glassShell}`}>
       <div className={`${styles.affiliatePageLayout} ${view === "edit" ? styles.affiliateEditLayout : view === "new" ? styles.affiliateNewLayout : ""}`}>
@@ -634,7 +675,22 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
             <div className={styles.affiliateShortcutGrid}>
               {affiliates.filter((affiliate) => `${affiliate.name} ${affiliate.email || ""} ${affiliate.phone || ""} ${affiliate.city || ""}`.toLocaleLowerCase("pt-BR").includes(profileSearch.trim().toLocaleLowerCase("pt-BR"))).map((affiliate) => (
                 <button key={affiliate.id} type="button" className={styles.affiliateShortcut} onClick={() => handleStartEdit(affiliate)} aria-label={`Editar ${affiliate.name}`}>
-                  <span><Avatar name={affiliate.name} photoUrl={affiliate.photoUrl} alt={`Avatar de ${affiliate.name}`} /></span>
+                  <span
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Abrir relatório de ${affiliate.name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      router.push(`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.id}`);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        router.push(`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.id}`);
+                      }
+                    }}
+                  ><Avatar name={affiliate.name} photoUrl={affiliate.photoUrl} alt={`Avatar de ${affiliate.name}`} /></span>
                   <strong>{affiliate.name}</strong>
                 </button>
               ))}
@@ -644,7 +700,23 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
               <div className={workspaceStyles.profileResultList}>
                 {affiliates.filter((affiliate) => `${affiliate.name} ${affiliate.email || ""} ${affiliate.phone || ""} ${affiliate.city || ""}`.toLocaleLowerCase("pt-BR").includes(profileSearch.trim().toLocaleLowerCase("pt-BR"))).map((affiliate) => (
                   <button key={affiliate.id} type="button" className={workspaceStyles.profileResultButton} onClick={() => handleStartEdit(affiliate)}>
-                    <span className={styles.searchAffiliateAvatar}><Avatar name={affiliate.name} photoUrl={affiliate.photoUrl} alt={`Avatar de ${affiliate.name}`} /></span>
+                    <span
+                      className={styles.searchAffiliateAvatar}
+                      role="link"
+                      tabIndex={0}
+                      aria-label={`Abrir relatório de ${affiliate.name}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        router.push(`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.id}`);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          router.push(`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.id}`);
+                        }
+                      }}
+                    ><Avatar name={affiliate.name} photoUrl={affiliate.photoUrl} alt={`Avatar de ${affiliate.name}`} /></span>
                     <div className={workspaceStyles.profileResultText}><span className={workspaceStyles.profileBadge}>Afiliado</span><strong>{affiliate.name}</strong><small>{affiliate.email || "Sem e-mail"}</small><small>{affiliate.city || "Sem cidade"}</small></div>
                   </button>
                 ))}

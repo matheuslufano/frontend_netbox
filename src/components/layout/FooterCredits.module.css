@@ -7,8 +7,8 @@
   gap: 4px;
   padding: 18px 16px;
   border-top: 1px solid #ffffff1f;
-  background: #101722;
-  color: #ffffffa6;
+  background: #ff400000;
+  color: #ffffff;
   font-size: 12px;
   line-height: 1.6;
   text-align: center;
@@ -125,15 +125,14 @@
   flex-shrink: 0;
 }
 .credits[data-adaptive="true"] {
-  background: var(--nb-surface, #fff);
-  border-color: var(--nb-border, #ddd);
-  color: var(--nb-text-secondary, #606976);
+
+
 }
 .credits[data-adaptive="true"] .credit {
   color: inherit;
 }
 .credits[data-adaptive="true"] .link {
-  color: #2563a6;
+  color: #538ac4;
 }
 :global(html[data-theme="dark"]) .credits[data-adaptive="true"] .link {
   color: #8ab9ff;

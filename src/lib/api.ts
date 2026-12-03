@@ -10,8 +10,18 @@ export type Affiliate = {
   phone: string | null;
   city: string | null;
   photoUrl: string | null;
+  coverUrl: string | null;
+  coverCredit: string | null;
+  coverSourceUrl: string | null;
+  contractNotes: string | null;
+  contractValue: number | null;
+  rating: number | null;
+  ratingMode?: "AUTO" | "MANUAL";
+  socialNetworks: AffiliateSocialNetwork[];
   active: boolean;
 };
+
+export type AffiliateSocialNetwork = { platform: string; username: string; profileUrl: string };
 
 export type UserRole = "ADMIN" | "MANAGER" | "USER";
 
@@ -25,6 +35,7 @@ export type User = {
   role: UserRole;
   active: boolean;
   teamId: number | null;
+  sidebarCollapsed?: boolean;
 };
 
 export type City = {
@@ -235,6 +246,14 @@ export type CreateAffiliatePayload = {
   phone?: string;
   city?: string;
   photoUrl?: string;
+  coverUrl?: string | null;
+  coverCredit?: string | null;
+  coverSourceUrl?: string | null;
+  contractNotes?: string | null;
+  contractValue?: number | null;
+  rating?: number | null;
+  ratingMode?: "AUTO" | "MANUAL";
+  socialNetworks?: AffiliateSocialNetwork[];
 };
 
 export type UpdateAffiliatePayload = Partial<CreateAffiliatePayload> & {
@@ -362,6 +381,7 @@ export type LinkType = "individual" | "campaign" | "official" | "whatsapp";
 
 export type CampaignLink = {
   id: number;
+  createdAt: string;
   name: string | null;
   displayName: string | null;
   originalUrl: string;
@@ -807,6 +827,12 @@ export async function listarAfiliados() {
   return Array.isArray(data) ? data : [];
 }
 
+export type AffiliateCoverSuggestion = { url: string; photographer: string; sourceUrl: string; credit: string };
+export async function buscarCapasAfiliado(query: string) {
+  const { data } = await api.get<{ integrationAvailable: boolean; photos: AffiliateCoverSuggestion[] }>("/affiliate/covers", { params: { query } });
+  return data;
+}
+
 export async function criarAfiliado(payload: CreateAffiliatePayload) {
   const { data } = await api.post<Affiliate>("/affiliate", payload);
   return {
@@ -853,6 +879,14 @@ export async function editarUsuario(id: number, payload: UpdateUserPayload) {
 
 export async function obterPerfilAtual() {
   const { data } = await api.get<Omit<User, "createdAt">>("/auth/me");
+  return data;
+}
+
+export async function salvarPreferenciaSidebar(sidebarCollapsed: boolean) {
+  const { data } = await api.patch<{ sidebarCollapsed: boolean }>(
+    "/auth/me/sidebar-preference",
+    { sidebarCollapsed }
+  );
   return data;
 }
 

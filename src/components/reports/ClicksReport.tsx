@@ -538,7 +538,24 @@ export default function ClicksReport() {
               {ranking.slice(0, 5).map((row, index) => (
                 <button type="button" className={styles.clickRankingRow} key={row.affiliateId} onClick={() => selectAffiliate(row.affiliateId)} aria-label={`Filtrar cliques de ${row.affiliateName}`}>
                   <b>{index + 1}º</b>
-                  <Avatar name={row.affiliateName} photoUrl={row.avatar} className={styles.clickRankingAvatar} alt={`Avatar de ${row.affiliateName}`} />
+                  <span
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Abrir relatório de ${row.affiliateName}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      router.push(`/links-campanhas/relatorios/link?period=30&affiliateId=${row.affiliateId}`);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        router.push(`/links-campanhas/relatorios/link?period=30&affiliateId=${row.affiliateId}`);
+                      }
+                    }}
+                  >
+                    <Avatar name={row.affiliateName} photoUrl={row.avatar} className={styles.clickRankingAvatar} alt={`Avatar de ${row.affiliateName}`} />
+                  </span>
                   <span>{row.affiliateName}</span>
                   <strong>{formatNumber.format(row.clicks)}</strong>
                   <i style={{ width: `${Math.min(100, row.percentage)}%` }} />

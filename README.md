@@ -2,6 +2,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+As telas de criação/edição de afiliado e o Relatório de Link Individual compartilham os campos opcionais de capa, contrato, avaliação e redes sociais; a galeria Pexels é configurada somente no servidor. A migração, permissões e variável `PEXELS_API_KEY` estão documentadas em `../afiliados-backend/README.md`.
+
 O editor `/integracoes/site-institucional` administra os slides e seções publicadas do site Netbox. Ele usa as rotas autenticadas do backend e a migração aditiva `20261125120000_institutional_site_content`; detalhes no [guia do editor institucional](src/app/integracoes/site-institucional/README.md).
 
 A aba **Desempenho** do Blog usa analytics reais com períodos, comparação, gráficos e detalhamento por artigo. Veja [arquitetura e uso](docs/blog-analytics.md).

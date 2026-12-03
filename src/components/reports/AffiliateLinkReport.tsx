@@ -1,18 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { FaWhatsapp } from "react-icons/fa";
-import { BsMegaphoneFill } from "react-icons/bs";
+import { FaFacebookF, FaInstagram, FaTiktok, FaYoutube } from "react-icons/fa6";
+import {
+  BsMegaphoneFill,
+} from "react-icons/bs";
 import {
   FiCheck,
+  FiCalendar,
   FiChevronRight,
   FiCopy,
-  FiFilter,
+  FiDollarSign,
+  FiEdit2,
+  FiExternalLink,
+  FiFileText,
   FiGlobe,
   FiLink,
   FiMousePointer,
   FiSearch,
+  FiStar,
   FiTarget,
   FiUser,
   FiUsers,
@@ -23,7 +32,9 @@ import type {
   CampaignConversionEvent,
   CampaignLink,
   CampaignClickEvent,
+  Affiliate,
 } from "@/lib/api";
+import { buscarEstatisticasAfiliado, listarAfiliados } from "@/lib/api";
 import {
   EmptyState,
   ReportKpiCard,
@@ -32,13 +43,14 @@ import {
 } from "./ReportsUi";
 import { Timeline } from "./ClicksReport";
 
-type Period = "today" | "7" | "30" | "custom";
-type Status =
-  | "all"
-  | "converted"
-  | "not-converted"
-  | "attendance"
-  | "no-attendance";
+const SOCIAL_ICONS = {
+  Instagram: { Icon: FaInstagram, className: "socialIconInstagram" },
+  Facebook: { Icon: FaFacebookF, className: "socialIconFacebook" },
+  TikTok: { Icon: FaTiktok, className: "socialIconTikTok" },
+  YouTube: { Icon: FaYoutube, className: "socialIconYouTube" },
+};
+
+type Period = "all" | "today" | "7" | "30" | "custom";
 type RankedLink = {
   link: CampaignLink;
   campaign: Campaign;
@@ -60,9 +72,13 @@ export default function AffiliateLinkReport({
   const [period, setPeriod] = useState<Period>("30");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [campaignId, setCampaignId] = useState("");
-  const [status, setStatus] = useState<Status>("all");
-  const [search, setSearch] = useState("");
+  const [affiliateProfiles, setAffiliateProfiles] = useState<Affiliate[]>([]);
+  const [automaticRating, setAutomaticRating] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [currentUserRole, setCurrentUserRole] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const calendarControlRef = useRef<HTMLDivElement>(null);
   const [selectedAffiliateId, setSelectedAffiliateId] = useState<number | null>(
     () => readSelectedId("affiliateId"),
   );
@@ -72,12 +88,42 @@ export default function AffiliateLinkReport({
   useEffect(() => {
     const affiliate = Number(searchParams.get("affiliateId"));
     const link = Number(searchParams.get("linkId"));
+    const requestedPeriod = searchParams.get("period");
     const timer = window.setTimeout(() => {
-      if (Number.isInteger(affiliate) && affiliate > 0) setSelectedAffiliateId(affiliate);
+      if (Number.isInteger(affiliate) && affiliate > 0)
+        setSelectedAffiliateId(affiliate);
       if (Number.isInteger(link) && link > 0) setSelectedLinkId(link);
+      if (["all", "today", "7", "30", "custom"].includes(requestedPeriod || ""))
+        setPeriod(requestedPeriod as Period);
+      setFrom(searchParams.get("from") || "");
+      setTo(searchParams.get("to") || "");
     }, 0);
     return () => window.clearTimeout(timer);
   }, [searchParams]);
+  useEffect(() => {
+    let cancelled = false;
+    void listarAfiliados()
+      .then((profiles) => {
+        if (!cancelled) setAffiliateProfiles(profiles);
+      })
+      .catch(() => {
+        if (!cancelled) setAffiliateProfiles([]);
+      });
+    const roleTimer = window.setTimeout(() => {
+      try {
+        setCurrentUserRole(
+          JSON.parse(localStorage.getItem("afiliados_netbox_user") || "null")
+            ?.role || "",
+        );
+      } catch {
+        setCurrentUserRole("");
+      }
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(roleTimer);
+    };
+  }, []);
 
   const bounds = useMemo(
     () => periodBounds(period, from, to),
@@ -85,181 +131,314 @@ export default function AffiliateLinkReport({
   );
   useEffect(() => {
     const params = new URLSearchParams(searchParams.toString());
-    if (period) params.set("period", period); else params.delete("period");
-    if (from) params.set("from", from); else params.delete("from");
-    if (to) params.set("to", to); else params.delete("to");
-    if (campaignId) params.set("campaignId", campaignId); else params.delete("campaignId");
-    if (status !== "all") params.set("status", status); else params.delete("status");
-    if (search) params.set("search", search); else params.delete("search");
-    router.replace(`/links-campanhas/relatorios/link?${params.toString()}`, { scroll: false });
-  }, [campaignId, from, period, router, search, status, to]);
+    if (period) params.set("period", period);
+    else params.delete("period");
+    if (from) params.set("from", from);
+    else params.delete("from");
+    if (to) params.set("to", to);
+    else params.delete("to");
+    router.replace(`/links-campanhas/relatorios/link?${params.toString()}`, {
+      scroll: false,
+    });
+  }, [from, period, router, searchParams, to]);
+  useEffect(() => {
+    if (!calendarOpen) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!calendarControlRef.current?.contains(event.target as Node))
+        setCalendarOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCalendarOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [calendarOpen]);
   const allRows = useMemo(
     () =>
       campaigns
         .flatMap((campaign) =>
           campaign.links.map((link) => buildRankedLink(link, campaign, bounds)),
         )
-        .filter((row) => {
-          const haystack =
-            `${row.link.affiliate?.name || ""} ${row.link.shortCode} ${linkDisplayName(row.link)} ${row.campaign.name}`.toLocaleLowerCase(
-              "pt-BR",
-            );
-          return (
-            (!campaignId || String(row.campaign.id) === campaignId) &&
-            (!search.trim() ||
-              haystack.includes(search.trim().toLocaleLowerCase("pt-BR"))) &&
-            matchesStatus(row, status)
-          );
-        })
         .sort(
           (a, b) =>
             b.conversions - a.conversions ||
             b.attendances - a.attendances ||
             b.clicks - a.clicks,
         ),
-    [bounds, campaignId, campaigns, search, status],
+    [bounds, campaigns],
   );
 
-  const affiliates = [
+  const linkedAffiliates = [
     ...new Map(
       allRows
         .filter((row) => row.link.affiliate)
         .map((row) => [row.link.affiliate!.id, row.link.affiliate!]),
     ).values(),
-  ].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  ].map(
+    (affiliate) =>
+      ({
+        id: affiliate.id,
+        name: affiliate.name,
+        email: affiliate.email ?? null,
+        phone: null,
+        city: affiliate.city ?? null,
+        photoUrl: affiliate.photoUrl ?? null,
+        coverUrl: null,
+        coverCredit: null,
+        coverSourceUrl: null,
+        contractNotes: null,
+        contractValue: null,
+        rating: null,
+        ratingMode: "MANUAL",
+        socialNetworks: [],
+        active: true,
+      }) satisfies Affiliate,
+  );
+  const affiliates = Array.from(
+    new Map(
+      [...linkedAffiliates, ...affiliateProfiles].map((affiliate) => [
+        affiliate.id,
+        affiliate,
+      ]),
+    ).values(),
+  ).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const activeAffiliateId =
     selectedAffiliateId &&
     affiliates.some((affiliate) => affiliate.id === selectedAffiliateId)
       ? selectedAffiliateId
       : affiliates[0]?.id || null;
+  const activeAffiliate =
+    affiliates.find((affiliate) => affiliate.id === activeAffiliateId) || null;
   const rows = allRows.filter(
     (row) => row.link.affiliate?.id === activeAffiliateId,
   );
-  const selected =
-    rows.find(
-      (row) =>
-        row.link.id === selectedLinkId &&
-        row.link.affiliate?.id === selectedAffiliateId,
-    ) ||
-    rows[0] ||
-    null;
+  const selected = selectedLinkId === null
+    ? aggregateAffiliateRows(rows)
+    : rows.find(
+        (row) => row.link.id === selectedLinkId && row.link.affiliate?.id === selectedAffiliateId,
+      ) || null;
   const affiliateLinks = selected ? rows : [];
+
+  useEffect(() => {
+    if (!activeAffiliateId || activeAffiliate?.ratingMode !== "AUTO") {
+      setAutomaticRating(null);
+      return;
+    }
+    let cancelled = false;
+    void buscarEstatisticasAfiliado(activeAffiliateId).then((stats) => {
+      if (cancelled) return;
+      const conversionRate = stats.totalClicks > 0 ? stats.totalConversions / stats.totalClicks : 0;
+      setAutomaticRating(Math.min(5, Math.round(conversionRate * 5000) / 100));
+    }).catch(() => { if (!cancelled) setAutomaticRating(null); });
+    return () => { cancelled = true; };
+  }, [activeAffiliate?.ratingMode, activeAffiliateId]);
 
   function selectRow(row: RankedLink, navigate = true) {
     const nextAffiliateId = row.link.affiliate?.id || null;
     setSelectedAffiliateId(nextAffiliateId);
     setSelectedLinkId(row.link.id);
-    if (navigate && nextAffiliateId)
-      router.push(
-        `/links-campanhas/relatorios/link?affiliateId=${nextAffiliateId}&linkId=${row.link.id}`,
-        { scroll: false },
-      );
+    if (navigate && nextAffiliateId) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("affiliateId", String(nextAffiliateId));
+      params.set("linkId", String(row.link.id));
+      router.push(`/links-campanhas/relatorios/link?${params.toString()}`, {
+        scroll: false,
+      });
+    }
   }
 
   function selectAffiliate(nextAffiliateId: number) {
-    const firstLink = allRows.find(
-      (row) => row.link.affiliate?.id === nextAffiliateId,
-    );
     setSelectedAffiliateId(nextAffiliateId);
-    setSelectedLinkId(firstLink?.link.id || null);
-    router.push(
-      `/links-campanhas/relatorios/link?affiliateId=${nextAffiliateId}${firstLink ? `&linkId=${firstLink.link.id}` : ""}`,
-      { scroll: false },
-    );
+    setSelectedLinkId(null);
+    setPeriod("all");
+    setFrom("");
+    setTo("");
+    setCalendarOpen(false);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("affiliateId", String(nextAffiliateId));
+    params.delete("campaignId");
+    params.delete("status");
+    params.delete("search");
+    params.set("period", "all");
+    params.delete("from");
+    params.delete("to");
+    params.delete("linkId");
+    router.push(`/links-campanhas/relatorios/link?${params.toString()}`, {
+      scroll: false,
+    });
+  }
+
+  async function copySelectedLink() {
+    if (!selected) return;
+    try {
+      await navigator.clipboard.writeText(selected.link.whatsappLink);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
   }
 
   return (
-    <>
-      <section className={styles.affiliateReportFilters}>
-        <div className={styles.filterTitle}>
-          <FiFilter aria-hidden="true" /> Filtros do relatório
+    <div id="individual-link-report" className={styles.affiliateIndividualPage}>
+      <nav className={styles.breadcrumb} aria-label="Navegação estrutural">
+        <Link href="/links-campanhas/relatorios">Relatórios</Link>
+        <FiChevronRight aria-hidden="true" />
+        <span aria-current="page">Perfil do afiliado</span>
+      </nav>
+      <header
+        id="individual-link-report-header"
+        className={styles.affiliateIndividualHero}
+      >
+        <div>
+          <h1>Relatório de Link Individual</h1>
+          <p>
+            Análise em detalhe do desempenho de um link específico de
+            divulgação.
+          </p>
         </div>
-        <label className={styles.field}>
-          Período
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as Period)}
-          >
-            <option value="today">Hoje</option>
-            <option value="7">7 dias</option>
-            <option value="30">30 dias</option>
-            <option value="custom">Personalizado</option>
-          </select>
-        </label>
-        {period === "custom" && (
-          <>
-            <label className={styles.field}>
-              De
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </label>
-            <label className={styles.field}>
-              Até
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </label>
-          </>
-        )}
-        <label className={styles.field}>
-          Campanha
-          <select
-            value={campaignId}
-            onChange={(e) => setCampaignId(e.target.value)}
-          >
-            <option value="">Todas</option>
-            {campaigns.map((campaign) => (
-              <option key={campaign.id} value={campaign.id}>
-                {campaign.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          Status
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as Status)}
-          >
-            <option value="all">Todos</option>
-            <option value="converted">Com conversão</option>
-            <option value="not-converted">Sem conversão</option>
-            <option value="attendance">Com atendimento</option>
-            <option value="no-attendance">Sem atendimento</option>
-          </select>
-        </label>
-        <label className={`${styles.field} ${styles.reportSearch}`}>
-          <span>Buscar afiliado ou link</span>
-          <span>
-            <FiSearch aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nome, código, link ou campanha"
-            />
-          </span>
-        </label>
-      </section>
-
-      <AffiliatePicker
-        affiliates={affiliates}
-        activeAffiliateId={activeAffiliateId}
-        onSelect={selectAffiliate}
-      />
+        <AffiliatePicker
+          affiliates={affiliates}
+          activeAffiliateId={activeAffiliateId}
+          onSelect={selectAffiliate}
+        />
+      </header>
 
       <div className={styles.affiliateReportLayout}>
-        <ReportRanking
-          rows={rows}
-          selectedLinkId={selected?.link.id || null}
-          onSelect={selectRow}
-        />
+        <div className={styles.affiliateProfileColumn}>
+          <AffiliateProfilePanel
+            affiliate={activeAffiliate}
+            canEditCommercial={["ADMIN", "MANAGER"].includes(currentUserRole)}
+            automaticRating={automaticRating}
+          />
+          {selectedLinkId !== null && selected && (
+            <LinkDestinationPreview link={selected.link} />
+          )}
+        </div>
         <div className={styles.individualReport}>
+          <section
+            id="individual-link-controls"
+            className={styles.individualLinkControls}
+            aria-label="Controles do relatório"
+          >
+            <label className={styles.field}>
+              Link selecionado
+              <select
+                value={selectedLinkId === null ? "all" : String(selectedLinkId)}
+                onChange={(event) => {
+                  if (event.target.value === "all") {
+                    setSelectedLinkId(null);
+                    const params = new URLSearchParams(searchParams.toString());
+                    params.delete("linkId");
+                    router.push(`/links-campanhas/relatorios/link?${params.toString()}`, { scroll: false });
+                    return;
+                  }
+                  const next = rows.find(
+                    (row) => String(row.link.id) === event.target.value,
+                  );
+                  if (next) selectRow(next);
+                }}
+                disabled={!rows.length}
+              >
+                {rows.length ? (
+                  <>
+                    <option value="all">Todos os links</option>
+                    {rows.map((row) => (
+                      <option key={row.link.id} value={row.link.id}>
+                        {row.link.name || row.link.shortCode} · {row.campaign.name}
+                      </option>
+                    ))}
+                  </>
+                ) : (
+                  <option value="">Este afiliado ainda não tem links</option>
+                )}
+              </select>
+            </label>
+            <div className={`${styles.field} ${styles.periodField}`}>
+              <span>Período</span>
+              <div className={styles.periodSelectControl} ref={calendarControlRef}>
+                <select
+                  aria-label="Período do relatório"
+                  value={period}
+                  onChange={(event) => {
+                    const nextPeriod = event.target.value as Period;
+                    setPeriod(nextPeriod);
+                    setCalendarOpen(false);
+                  }}
+                >
+                  <option value="today">Hoje</option>
+                  <option value="all">Desde o início</option>
+                  <option value="7">Últimos 7 dias</option>
+                  <option value="30">Últimos 30 dias</option>
+                  <option value="custom">Personalizado</option>
+                </select>
+                {period === "custom" && (
+                  <button
+                    id="individual-link-calendar-trigger"
+                    type="button"
+                    className={styles.calendarTrigger}
+                    aria-label="Escolher data inicial e final"
+                    title="Escolher data inicial e final"
+                    aria-expanded={calendarOpen}
+                    aria-controls="individual-link-date-range-picker"
+                    onClick={() => {
+                      if (!calendarOpen) {
+                        const visibleDate = from ? new Date(`${from}T12:00:00`) : new Date();
+                        setCalendarMonth(visibleDate);
+                      }
+                      setCalendarOpen((isOpen) => !isOpen);
+                    }}
+                  >
+                    <FiCalendar aria-hidden="true" />
+                  </button>
+                )}
+                {calendarOpen && period === "custom" && (
+                  <DateRangePicker
+                    month={calendarMonth}
+                    startDate={from}
+                    endDate={to}
+                    onMonthChange={setCalendarMonth}
+                    onSelectDate={(date) => {
+                      if (!from || to) {
+                        setFrom(date);
+                        setTo("");
+                        return;
+                      }
+                      if (date < from) {
+                        setFrom(date);
+                        setTo(from);
+                      } else {
+                        setTo(date);
+                      }
+                      setCalendarOpen(false);
+                    }}
+                    onClear={() => {
+                      setFrom("");
+                      setTo("");
+                    }}
+                  />
+                )}
+              </div>
+              {period === "custom" && from && to && (
+                <span className={styles.dateRangeSummary}>
+                  {formatRangeDate(from)} – {formatRangeDate(to)}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              className={styles.copyReportLinkButton}
+              onClick={() => void copySelectedLink()}
+              disabled={!selected || selectedLinkId === null}
+            >
+              <FiCopy aria-hidden="true" />
+              {copied ? "Link copiado" : "Copiar link"}
+            </button>
+          </section>
           {selected ? (
             <AffiliateDetail
               row={selected}
@@ -269,11 +448,96 @@ export default function AffiliateLinkReport({
               bounds={bounds}
             />
           ) : (
-            <EmptyState text="Nenhum afiliado ou link encontrado para os filtros selecionados." />
+            <EmptyState
+              text={
+                activeAffiliate
+                  ? "Este afiliado ainda não tem links para exibir. Cadastre ou atribua um link para acompanhar o desempenho."
+                  : "Nenhum afiliado encontrado."
+              }
+            />
           )}
         </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+function DateRangePicker({
+  month,
+  startDate,
+  endDate,
+  onMonthChange,
+  onSelectDate,
+  onClear,
+}: {
+  month: Date;
+  startDate: string;
+  endDate: string;
+  onMonthChange: (month: Date) => void;
+  onSelectDate: (date: string) => void;
+  onClear: () => void;
+}) {
+  const cells = buildCalendarCells(month);
+  const monthLabel = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+  }).format(month);
+
+  return (
+    <section
+      id="individual-link-date-range-picker"
+      className={styles.dateRangePicker}
+      role="dialog"
+      aria-label="Selecionar intervalo de datas"
+    >
+      <header className={styles.datePickerHeader}>
+        <button
+          type="button"
+          onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+          aria-label="Mês anterior"
+        >
+          <FiChevronRight aria-hidden="true" />
+        </button>
+        <strong>{monthLabel}</strong>
+        <button
+          type="button"
+          onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+          aria-label="Próximo mês"
+        >
+          <FiChevronRight aria-hidden="true" />
+        </button>
+      </header>
+      <div className={styles.datePickerRange} aria-live="polite">
+        <span>Início <b>{startDate ? formatRangeDate(startDate) : "Selecione"}</b></span>
+        <span>Final <b>{endDate ? formatRangeDate(endDate) : "Selecione"}</b></span>
+      </div>
+      <div className={styles.datePickerCalendar}>
+        {["Do", "Se", "Te", "Qa", "Qi", "Se", "Sa"].map((weekday, index) => (
+          <span key={`weekday-${index}`} aria-hidden="true">{weekday}</span>
+        ))}
+        {cells.map((date, index) => {
+          if (!date) return <span key={`empty-${index}`} aria-hidden="true" />;
+          const isSelected = date === startDate || date === endDate;
+          const isInRange = Boolean(startDate && endDate && date > startDate && date < endDate);
+          return (
+            <button
+              key={date}
+              type="button"
+              className={isInRange ? styles.datePickerInRange : ""}
+              aria-pressed={isSelected}
+              aria-label={formatRangeDate(date)}
+              onClick={() => onSelectDate(date)}
+            >
+              {Number(date.slice(-2))}
+            </button>
+          );
+        })}
+      </div>
+      <footer className={styles.datePickerFooter}>
+        <span>Selecione a data inicial e depois a final.</span>
+        <button type="button" onClick={onClear}>Limpar</button>
+      </footer>
+    </section>
   );
 }
 
@@ -282,121 +546,343 @@ function AffiliatePicker({
   activeAffiliateId,
   onSelect,
 }: {
-  affiliates: CampaignLink["affiliate"][];
+  affiliates: Affiliate[];
   activeAffiliateId: number | null;
   onSelect: (id: number) => void;
 }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const active = affiliates.find(
+    (affiliate) => affiliate.id === activeAffiliateId,
+  );
+  const visibleAffiliates = active
+    ? [
+        active,
+        ...affiliates.filter((affiliate) => affiliate.id !== active.id),
+      ].slice(0, 5)
+    : affiliates.slice(0, 5);
+  const matchingAffiliates = affiliates.filter((affiliate) =>
+    affiliate.name
+      .toLocaleLowerCase("pt-BR")
+      .includes(query.trim().toLocaleLowerCase("pt-BR")),
+  );
   return (
-    <section className={styles.affiliatePicker}>
-      <div>
-        <span>Afiliados</span>
-        <strong>Selecione um perfil</strong>
+    <section
+      id="individual-link-affiliate-picker"
+      className={styles.affiliatePicker}
+      aria-label="Selecionar afiliado"
+    >
+      <div
+        className={styles.affiliatePickerFaces}
+        aria-label="Selecionar afiliado"
+      >
+        {visibleAffiliates.map((affiliate) => (
+          <button
+            type="button"
+            key={affiliate.id}
+            className={
+              affiliate.id === activeAffiliateId
+                ? styles.affiliatePickerActive
+                : ""
+            }
+            onClick={() => onSelect(affiliate.id)}
+            aria-pressed={affiliate.id === activeAffiliateId}
+            title={affiliate.name}
+            aria-label={`Selecionar ${affiliate.name}`}
+          >
+            <AffiliateAvatar
+              name={affiliate.name}
+              photoUrl={affiliate.photoUrl}
+            />
+          </button>
+        ))}
       </div>
-      <div className={styles.affiliatePickerList}>
-        {affiliates
-          .filter(
-            (affiliate): affiliate is NonNullable<CampaignLink["affiliate"]> =>
-              Boolean(affiliate),
-          )
-          .map((affiliate) => (
-            <button
-              type="button"
-              key={affiliate.id}
-              className={
-                affiliate.id === activeAffiliateId
-                  ? styles.affiliatePickerActive
-                  : ""
-              }
-              onClick={() => onSelect(affiliate.id)}
-              aria-pressed={affiliate.id === activeAffiliateId}
-              title={affiliate.name}
-            >
-              <AffiliateAvatar
-                name={affiliate.name}
-                photoUrl={affiliate.photoUrl}
+      <div className={styles.affiliatePickerMenu}>
+        <button
+          type="button"
+          className={styles.changeAffiliateButton}
+          onClick={() => setIsOpen((current) => !current)}
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+        >
+          <FiChevronRight aria-hidden="true" />
+        </button>
+        {isOpen && (
+          <div className={styles.affiliatePickerDropdown}>
+            <label>
+              <FiSearch aria-hidden="true" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Buscar afiliado"
+                aria-label="Buscar afiliado pelo nome"
               />
-              <span>{affiliate.name}</span>
-              {affiliate.id === activeAffiliateId && (
-                <FiCheck aria-hidden="true" />
-              )}
-            </button>
-          ))}
+            </label>
+            <div role="listbox" aria-label="Todos os afiliados">
+              {matchingAffiliates.map((affiliate) => (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={affiliate.id === activeAffiliateId}
+                  key={affiliate.id}
+                  onClick={() => {
+                    onSelect(affiliate.id);
+                    setIsOpen(false);
+                    setQuery("");
+                  }}
+                >
+                  <AffiliateAvatar
+                    name={affiliate.name}
+                    photoUrl={affiliate.photoUrl}
+                  />
+                  <span>{affiliate.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-function ReportRanking({
-  rows,
-  selectedLinkId,
-  onSelect,
-}: {
-  rows: RankedLink[];
-  selectedLinkId: number | null;
-  onSelect: (row: RankedLink) => void;
-}) {
-  const positions = new Map(rows.map((row, index) => [row.link.id, index + 1]));
+function LinkDestinationPreview({ link }: { link: CampaignLink }) {
+  let destinationUrl = "";
+  try {
+    const parsedUrl = new URL(link.originalUrl);
+    if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
+      destinationUrl = parsedUrl.toString();
+    }
+  } catch {
+    destinationUrl = "";
+  }
+
   return (
-    <aside className={styles.affiliateRanking}>
-      <div className={styles.rankingTitle}>
+    <aside
+      id="individual-link-destination-preview"
+      className={`${styles.affiliateProfilePanel} ${styles.linkDestinationPreview}`}
+      aria-label="Prévia do destino do link"
+    >
+      <header className={styles.linkPreviewHeader}>
         <div>
-          <span>Ranking</span>
-          <h2>Links do afiliado</h2>
+          <span>Prévia do destino</span>
+          <h2>{link.name || link.shortCode}</h2>
         </div>
-        <strong>{rows.length}</strong>
-      </div>
-      {rows.length ? (
-        <div className={styles.rankingList}>
-          {groupRankedLinks(rows).map((group) => (
-            <section className={styles.linkTypeGroup} key={group.type}>
-              <LinkTypeHeading type={group.type} count={group.rows.length} />
-              {group.rows.map((row) => {
-                const active = row.link.id === selectedLinkId;
-                return (
-                  <button
-                    type="button"
-                    key={`${row.campaign.id}-${row.link.id}`}
-                    className={`${styles.rankingSelector} ${active ? styles.rankingSelectorActive : ""}`}
-                    onClick={() => onSelect(row)}
-                    aria-pressed={active}
-                  >
-                    <span className={styles.rankingNumber}>
-                      {positions.get(row.link.id)}º
-                    </span>
-                    <span className={styles.rankingBody}>
-                      <span className={styles.rankingIdentity}>
-                        <strong title={row.link.name || row.link.shortCode}>
-                          {row.link.name || row.link.shortCode}
-                        </strong>
-                        {active && (
-                          <small>
-                            <FiCheck /> Visualizando
-                          </small>
-                        )}
-                      </span>
-                      <span>Campanha: {row.campaign.name}</span>
-                      <span>Código: {row.link.shortCode}</span>
-                      <span className={styles.rankingMetrics}>
-                        <b>{row.clicks} cliques</b>
-                        <b>{row.attendances} atendimentos</b>
-                        <b>{row.conversions} conversões</b>
-                        <b>{formatPercent(row.rate)}</b>
-                      </span>
-                    </span>
-                    <FiChevronRight
-                      className={styles.rankingArrow}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
-            </section>
-          ))}
-        </div>
+        {destinationUrl && (
+          <a href={destinationUrl} target="_blank" rel="noreferrer" aria-label="Abrir destino em nova aba" title="Abrir destino em nova aba">
+            <FiExternalLink aria-hidden="true" />
+          </a>
+        )}
+      </header>
+      {destinationUrl ? (
+        <>
+          <p className={styles.linkPreviewAddress}>{destinationUrl}</p>
+          <iframe
+            className={styles.linkPreviewFrame}
+            src={destinationUrl}
+            title={`Prévia do destino do link ${link.name || link.shortCode}`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
+          <p className={styles.linkPreviewNote}>
+            Alguns sites bloqueiam a exibição dentro de outra página. Se a prévia não carregar, abra o destino em uma nova aba.
+          </p>
+        </>
       ) : (
-        <EmptyState text="Este afiliado não possui links para os filtros selecionados." />
+        <p className={styles.linkPreviewUnavailable}>
+          Este link não possui um endereço HTTP ou HTTPS válido para exibir a prévia.
+        </p>
       )}
     </aside>
+  );
+}
+
+function AffiliateProfilePanel({
+  affiliate,
+  canEditCommercial,
+  automaticRating,
+}: {
+  affiliate: Affiliate | null;
+  canEditCommercial: boolean;
+  automaticRating: number | null;
+}) {
+  if (!affiliate)
+    return (
+      <aside
+        id="individual-link-affiliate-profile"
+        className={styles.affiliateProfilePanel}
+      >
+        <EmptyState text="Selecione um afiliado para ver os dados do perfil." />
+      </aside>
+    );
+  const instagram = affiliate.socialNetworks?.find(
+    (social) => social.platform === "Instagram",
+  );
+  const digits = affiliate.phone?.replace(/\D/g, "") || "";
+  const waNumber = digits.startsWith("55")
+    ? digits
+    : digits
+      ? `55${digits}`
+      : "";
+  const whatsappHref = waNumber ? `https://wa.me/${waNumber}` : "";
+  const cover = affiliate.coverUrl || "/affiliate-cover-cerrado.png";
+  const money = !canEditCommercial
+    ? "Restrito"
+    : affiliate.contractValue == null
+      ? "Não informado"
+      : new Intl.NumberFormat("pt-BR", {
+          style: "currency",
+          currency: "BRL",
+        }).format(affiliate.contractValue);
+  const ratingValue = affiliate.ratingMode === "AUTO" ? automaticRating ?? affiliate.rating : affiliate.rating;
+  const rating = !canEditCommercial
+    ? "Restrito"
+    : ratingValue == null
+      ? "Não informado"
+      : `${ratingValue.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} / 5`;
+  return (
+    <aside
+      id="individual-link-affiliate-profile"
+      className={styles.affiliateProfilePanel}
+    >
+      <div
+        className={styles.affiliateProfileCover}
+        style={{
+          backgroundImage: `linear-gradient(180deg,transparent 55%,#fff 100%),url("${cover}")`,
+        }}
+      />
+      <div className={styles.affiliateProfileIdentity}>
+        <AffiliateAvatar
+          name={affiliate.name}
+          photoUrl={affiliate.photoUrl}
+          large
+        />
+        <h2>{affiliate.name}</h2>
+        {instagram?.username && (
+          <span>@{instagram.username.replace(/^@/, "")}</span>
+        )}
+      </div>
+      <div className={styles.affiliateProfileCommercial}>
+        <article>
+          <FiDollarSign aria-hidden="true" />
+          <span>
+            {canEditCommercial && affiliate.contractValue == null
+              ? money
+              : money}
+          </span>
+          <small>Valor do contrato</small>
+        </article>
+        <article>
+          <FiStar aria-hidden="true" />
+          <span>{rating}</span>
+          <small>Nota do afiliado</small>
+          {canEditCommercial && (
+            <Link
+              href={`/afiliado/editar?affiliateId=${affiliate.id}#affiliate-rating`}
+              aria-label="Editar nota do afiliado"
+              title="Editar nota do afiliado"
+            >
+              <FiEdit2 />
+            </Link>
+          )}
+        </article>
+      </div>
+      <section className={styles.affiliateProfileContact}>
+        <div>
+          <FaWhatsapp aria-hidden="true" />
+          <span>
+            <b>Telefone / WhatsApp</b>
+            <strong>
+              {affiliate.phone
+                ? formatAffiliatePhone(affiliate.phone)
+                : "Não cadastrado"}
+            </strong>
+          </span>
+        </div>
+        {whatsappHref && (
+          <a href={whatsappHref} target="_blank" rel="noreferrer">
+            <FaWhatsapp aria-hidden="true" /> Conversar
+          </a>
+        )}
+      </section>
+      <section className={styles.affiliateProfileSocials}>
+        <h3>Redes sociais</h3>
+        {affiliate.socialNetworks
+          ?.filter((social) => social.profileUrl || social.username)
+          .map((social, index) => {
+            const socialIcon = SOCIAL_ICONS[social.platform as keyof typeof SOCIAL_ICONS];
+            const SocialIcon = socialIcon?.Icon;
+            return (
+              <div key={`${social.platform}-${index}`}>
+                <span className={styles.socialPlatformIdentity}>
+                  {SocialIcon ? (
+                    <SocialIcon className={styles[socialIcon.className]} aria-hidden="true" />
+                  ) : (
+                    <FiGlobe aria-hidden="true" />
+                  )}
+                </span>
+                <b>
+                  {social.username
+                    ? social.username.startsWith("@")
+                      ? social.username
+                      : `@${social.username}`
+                    : social.platform}
+                </b>
+                {social.profileUrl ? (
+                  <a href={social.profileUrl} target="_blank" rel="noreferrer">
+                    Abrir perfil <FiExternalLink aria-hidden="true" />
+                  </a>
+                ) : (
+                  <small>Link não cadastrado</small>
+                )}
+              </div>
+            );
+          })}
+        {!affiliate.socialNetworks?.some(
+          (social) => social.profileUrl || social.username,
+        ) && <p>Nenhuma rede social cadastrada.</p>}
+      </section>
+      {affiliate.coverCredit && (
+        <p className={styles.coverCredit}>
+          {affiliate.coverSourceUrl ? <a href={affiliate.coverSourceUrl} target="_blank" rel="noreferrer">{affiliate.coverCredit}</a> : affiliate.coverCredit}
+        </p>
+      )}
+      {canEditCommercial && affiliate.contractNotes && (
+        <section id="affiliate-contract-notes-report" className={styles.contractNotesPanel} aria-label="Observações internas do contrato">
+          <h3><FiFileText aria-hidden="true" /> Observações do contrato</h3>
+          <p>{affiliate.contractNotes}</p>
+        </section>
+      )}
+    </aside>
+  );
+}
+
+function formatAffiliatePhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const local = digits.startsWith("55") ? digits.slice(2) : digits;
+  if (local.length === 11)
+    return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}`;
+  if (local.length === 10)
+    return `(${local.slice(0, 2)}) ${local.slice(2, 6)}-${local.slice(6)}`;
+  return phone;
+}
+
+function buildCalendarCells(month: Date) {
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  const firstWeekday = new Date(year, monthIndex, 1).getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const leadingBlanks: null[] = Array.from({ length: firstWeekday }, () => null);
+  const dates = Array.from({ length: daysInMonth }, (_, index) => {
+    const day = String(index + 1).padStart(2, "0");
+    return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${day}`;
+  });
+  return [...leadingBlanks, ...dates];
+}
+
+function formatRangeDate(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(
+    new Date(`${value}T12:00:00`),
   );
 }
 
@@ -413,43 +899,8 @@ function AffiliateDetail({
   boundsLabel: string;
   bounds: ReturnType<typeof periodBounds>;
 }) {
-  const affiliate = row.link.affiliate;
-  const [copied, setCopied] = useState(false);
-
-  async function copyWhatsAppLink() {
-    try {
-      await navigator.clipboard.writeText(row.link.whatsappLink);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   return (
     <>
-      <section className={styles.affiliateReportHero}>
-        <AffiliateAvatar
-          name={affiliate?.name || "Sem afiliado"}
-          photoUrl={affiliate?.photoUrl}
-          large
-        />
-        <div>
-          <span>Desempenho do Afiliado</span>
-          <h2>{affiliate?.name || "Sem afiliado"}</h2>
-          <p>
-            {row.campaign.name} · {row.link.name || "Link sem nome"}
-          </p>
-          <div className={styles.reportMeta}>
-            <span>
-              Código <b>{row.link.shortCode}</b>
-            </span>
-            <span>
-              Período <b>{boundsLabel}</b>
-            </span>
-          </div>
-        </div>
-      </section>
       <div className={styles.individualKpiGrid}>
         <ReportKpiCard
           label="Cliques"
@@ -483,28 +934,17 @@ function AffiliateDetail({
       <ReportSection
         title="Tendência de cliques por dia"
         description={`Filtros aplicados: ${boundsLabel}`}
-        actions={
-          <button
-            type="button"
-            className={styles.copyReportLinkButton}
-            onClick={copyWhatsAppLink}
-            title="Copiar link do WhatsApp"
-          >
-            <FiCopy aria-hidden="true" />
-            {copied ? "Link copiado" : "Copiar link"}
-          </button>
-        }
       >
-        <Timeline rows={buildLinkTimeline(row.link.clickEvents, bounds)} />
+        <Timeline rows={buildLinkTimeline(row.link.clickEvents, bounds, row.link.createdAt)} />
       </ReportSection>
       <ConversionFunnel row={row} />
       <ReportSection
         title="Links do afiliado"
-        description="Clique em uma linha para detalhar outro link mantendo o afiliado como contexto."
+        description="Clique em uma linha para detalhar o link."
       >
         <AffiliateLinksTable
           rows={affiliateLinks}
-          selectedLinkId={row.link.id}
+          selectedLinkId={row.link.id || null}
           onSelect={onSelect}
         />
       </ReportSection>
@@ -512,18 +952,54 @@ function AffiliateDetail({
   );
 }
 
-function buildLinkTimeline(events: CampaignClickEvent[], bounds?: { start: number | null; end: number }) {
+function buildLinkTimeline(
+  events: CampaignClickEvent[],
+  bounds?: ReturnType<typeof periodBounds>,
+  linkCreatedAt?: string,
+) {
   const daily = new Map<string, number>();
-  events.filter((event) => !bounds || (new Date(event.clickedAt).getTime() >= (bounds.start || 0) && new Date(event.clickedAt).getTime() <= bounds.end)).forEach((event) => daily.set(event.clickedAt.slice(0, 10), (daily.get(event.clickedAt.slice(0, 10)) || 0) + 1));
+  events
+    .filter(
+      (event) =>
+        !bounds ||
+        (new Date(event.clickedAt).getTime() >= (bounds.start || 0) &&
+          new Date(event.clickedAt).getTime() <= bounds.end),
+    )
+    .forEach((event) =>
+      daily.set(
+        event.clickedAt.slice(0, 10),
+        (daily.get(event.clickedAt.slice(0, 10)) || 0) + 1,
+      ),
+    );
   const today = new Date();
   const endDate = bounds ? new Date(bounds.end) : today;
-  const startDate = bounds?.start ? new Date(bounds.start) : new Date(endDate);
-  if (!bounds?.start) startDate.setDate(endDate.getDate() - 89);
-  for (const day = new Date(startDate); day <= endDate; day.setDate(day.getDate() + 1)) {
+  const firstEvent = events.reduce<Date | null>((earliest, event) => {
+    const date = new Date(event.clickedAt);
+    return !earliest || date < earliest ? date : earliest;
+  }, null);
+  const startDate = bounds?.start
+    ? new Date(bounds.start)
+    : linkCreatedAt
+      ? new Date(linkCreatedAt)
+      : firstEvent || new Date(endDate);
+  if (!bounds?.start && !linkCreatedAt && !firstEvent) startDate.setDate(endDate.getDate() - 89);
+  for (
+    const day = new Date(startDate);
+    day <= endDate;
+    day.setDate(day.getDate() + 1)
+  ) {
     const key = day.toISOString().slice(0, 10);
     if (!daily.has(key)) daily.set(key, 0);
   }
-  return [...daily.entries()].sort(([first], [second]) => first.localeCompare(second)).slice(-90).map(([date, clicks]) => ({ date, clicks, uniqueClicks: 0, conversions: 0 }));
+  return [...daily.entries()]
+    .sort(([first], [second]) => first.localeCompare(second))
+    .slice(bounds?.label === "Desde o início" ? 0 : -90)
+    .map(([date, clicks]) => ({
+      date,
+      clicks,
+      uniqueClicks: 0,
+      conversions: 0,
+    }));
 }
 
 function AffiliateLinksTable({
@@ -532,12 +1008,15 @@ function AffiliateLinksTable({
   onSelect,
 }: {
   rows: RankedLink[];
-  selectedLinkId: number;
+  selectedLinkId: number | null;
   onSelect: (row: RankedLink) => void;
 }) {
   return (
     <div className={styles.tableWrap}>
-      <table className={`${styles.table} ${styles.clickableTable}`}>
+      <table
+        id="individual-link-affiliate-links-table"
+        className={`${styles.table} ${styles.clickableTable}`}
+      >
         <thead>
           <tr>
             <th>Link</th>
@@ -545,30 +1024,23 @@ function AffiliateLinksTable({
             <th>Cliques</th>
             <th>Atendimentos</th>
             <th>Conversões</th>
-            <th>Taxa</th>
           </tr>
         </thead>
-        {groupRankedLinks(rows).map((group) => (
-          <tbody key={group.type}>
-            <tr className={styles.linkTypeTableRow}>
-              <th colSpan={6}>
-                <LinkTypeHeading type={group.type} count={group.rows.length} />
-              </th>
-            </tr>
-            {group.rows.map((item) => (
-              <tr
-                key={`${item.campaign.id}-${item.link.id}`}
-                className={
-                  item.link.id === selectedLinkId ? styles.selectedTableRow : ""
-                }
-                onClick={() => onSelect(item)}
-                tabIndex={0}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ")
-                    onSelect(item);
-                }}
-              >
-                <td>
+        <tbody>
+          {rows.map((item) => (
+            <tr
+              key={`${item.campaign.id}-${item.link.id}`}
+              className={
+                item.link.id === selectedLinkId ? styles.selectedTableRow : ""
+              }
+              onClick={() => onSelect(item)}
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") onSelect(item);
+              }}
+            >
+              <td>
+                <span className={styles.linkTableIdentity} data-component="affiliate-link-identity">
                   <LinkTypeBadge type={item.link.linkType} />
                   <span
                     className={styles.tableLinkName}
@@ -576,66 +1048,39 @@ function AffiliateLinksTable({
                   >
                     {item.link.name || item.link.shortCode}
                   </span>
-                </td>
-                <td>{item.campaign.name}</td>
-                <td>{item.clicks}</td>
-                <td>{item.attendances}</td>
-                <td>{item.conversions}</td>
-                <td>{formatPercent(item.rate)}</td>
-              </tr>
-            ))}
-          </tbody>
-        ))}
+                </span>
+              </td>
+              <td>{item.campaign.name}</td>
+              <td>{item.clicks}</td>
+              <td>{item.attendances}</td>
+              <td>{item.conversions}</td>
+            </tr>
+          ))}
+        </tbody>
       </table>
     </div>
   );
 }
 
-function LinkTypeHeading({
-  type,
-  count,
-}: {
-  type: CampaignLink["linkType"];
-  count: number;
-}) {
+function LinkTypeBadge({ type }: { type: CampaignLink["linkType"] }) {
   const meta =
     type === "whatsapp"
       ? { label: "WhatsApp", Icon: FaWhatsapp }
       : type === "campaign"
-        ? { label: "Links de campanhas", Icon: BsMegaphoneFill }
+        ? { label: "Campanha", Icon: BsMegaphoneFill }
         : type === "official"
           ? { label: "Site oficial Netbox", Icon: FiGlobe }
-          : { label: "Links individuais", Icon: FiLink };
+          : { label: "Individual", Icon: FiLink };
   const Icon = meta.Icon;
   return (
     <span
-      className={`${styles.linkTypeHeading} ${styles[`linkTypeHeading${type.charAt(0).toUpperCase()}${type.slice(1)}`]}`}
+      className={`${styles.linkTypeBadge} ${styles[`linkTypeBadge${type.charAt(0).toUpperCase()}${type.slice(1)}`]}`}
+      title={meta.label}
+      aria-label={meta.label}
     >
-      <Icon aria-hidden="true" /> {meta.label}
-      <small>{count}</small>
+      <Icon aria-hidden="true" />
     </span>
   );
-}
-
-function LinkTypeBadge({ type }: { type: CampaignLink["linkType"] }) {
-  const meta = type === "whatsapp"
-    ? { label: "WhatsApp", Icon: FaWhatsapp }
-    : type === "campaign"
-      ? { label: "Campanha", Icon: BsMegaphoneFill }
-      : type === "official"
-        ? { label: "Site oficial Netbox", Icon: FiGlobe }
-        : { label: "Individual", Icon: FiLink };
-  const Icon = meta.Icon;
-  return <span className={`${styles.linkTypeBadge} ${styles[`linkTypeBadge${type.charAt(0).toUpperCase()}${type.slice(1)}`]}`} title={meta.label} aria-label={meta.label}><Icon aria-hidden="true" /></span>;
-}
-
-function groupRankedLinks(rows: RankedLink[]) {
-  return (["individual", "official", "campaign", "whatsapp"] as const)
-    .map((type) => ({
-      type,
-      rows: rows.filter((row) => row.link.linkType === type),
-    }))
-    .filter((group) => group.rows.length > 0);
 }
 
 function ConversionFunnel({ row }: { row: RankedLink }) {
@@ -731,22 +1176,48 @@ function buildRankedLink(
     rate: attendances ? (conversions / attendances) * 100 : 0,
   };
 }
+function aggregateAffiliateRows(rows: RankedLink[]): RankedLink | null {
+  if (!rows.length) return null;
+  const first = rows[0];
+  const clickEvents = rows.flatMap((row) => row.link.clickEvents);
+  const conversionEvents = rows.flatMap((row) => row.events);
+  const createdAt = rows
+    .map((row) => row.link.createdAt)
+    .filter(Boolean)
+    .sort((left, right) => left.localeCompare(right))[0] || first.link.createdAt;
+  const attendances = rows.reduce((total, row) => total + row.attendances, 0);
+  const conversions = rows.reduce((total, row) => total + row.conversions, 0);
+  return {
+    ...first,
+    link: {
+      ...first.link,
+      id: 0,
+      name: "Todos os links",
+      displayName: "Todos os links",
+      shortCode: "",
+      createdAt,
+      clickEvents,
+      conversionEvents,
+      whatsappLink: "",
+    },
+    campaign: { ...first.campaign, name: "Todas as campanhas" },
+    clicks: rows.reduce((total, row) => total + row.clicks, 0),
+    events: conversionEvents,
+    attendances,
+    leads: rows.reduce((total, row) => total + row.leads, 0),
+    conversions,
+    rate: attendances ? (conversions / attendances) * 100 : 0,
+  };
+}
 function linkDisplayName(link: CampaignLink) {
   return link.displayName?.trim() || link.name?.trim() || link.shortCode;
-}
-function matchesStatus(row: RankedLink, status: Status) {
-  if (status === "converted") return row.conversions > 0;
-  if (status === "not-converted") return row.conversions === 0;
-  if (status === "attendance") return row.attendances > 0;
-  if (status === "no-attendance") return row.attendances === 0;
-  return true;
 }
 function periodBounds(period: Period, from: string, to: string) {
   const end =
     period === "custom" && to ? new Date(`${to}T23:59:59.999`) : new Date();
   let start: Date | null = null;
   if (period === "custom") start = from ? new Date(`${from}T00:00:00`) : null;
-  else {
+  else if (period !== "all") {
     start = new Date();
     start.setHours(0, 0, 0, 0);
     if (period !== "today")
@@ -758,7 +1229,9 @@ function periodBounds(period: Period, from: string, to: string) {
     label:
       period === "today"
         ? "Hoje"
-        : period === "custom"
+        : period === "all"
+          ? "Desde o início"
+          : period === "custom"
           ? `${from || "Início"} a ${to || "Hoje"}`
           : `Últimos ${period} dias`,
   };

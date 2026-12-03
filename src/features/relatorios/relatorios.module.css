@@ -4713,6 +4713,27 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   white-space: nowrap;
 }
 
+.affiliateFilterTriggerAction,
+.affiliateFilterOptionAction {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.affiliateFilterTriggerAction { width: 100%; min-height: 38px; }
+.affiliateFilterOptionAction { width: 100%; min-height: 34px; }
+.affiliateFilterAvatarReportLink { display: inline-flex; flex: 0 0 auto; border-radius: 50%; }
+.affiliateFilterAvatarReportLink:focus-visible,
+.affiliateFilterTriggerAction:focus-visible,
+.affiliateFilterOptionAction:focus-visible { outline: 3px solid rgba(255, 116, 79, .35); outline-offset: 2px; }
+
 .affiliateFilterAvatar,
 .affiliateFilterAvatarAll {
   display: inline-flex;

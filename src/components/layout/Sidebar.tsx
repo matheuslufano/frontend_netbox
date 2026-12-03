@@ -5,16 +5,16 @@
 import Image, { StaticImageData } from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BsClipboardDataFill } from "react-icons/bs";
-import { FiGitBranch, FiMousePointer, FiShare2, FiUser, FiUsers } from "react-icons/fi";
+import { FiLink, FiShare2, FiUser, FiUsers } from "react-icons/fi";
 import { FaGear } from "react-icons/fa6";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { MdContactPhone, MdSpaceDashboard } from "react-icons/md";
 import { PiLinkFill } from "react-icons/pi";
 import { RiLogoutBoxFill } from "react-icons/ri";
-import { obterPerfilAtual } from "@/lib/api";
+import { obterPerfilAtual, salvarPreferenciaSidebar } from "@/lib/api";
 
 import logo1 from "../../../public/logo.jpg";
 import styles from "./sidebar.module.css";
@@ -24,6 +24,7 @@ type UserPhoto = string | StaticImageData;
 
 type StoredUser = {
   name?: string | null;
+  sidebarCollapsed?: boolean;
   photoUrl?: string | null;
   avatarUrl?: string | null;
   photo?: string | null;
@@ -53,6 +54,8 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const sidebarInteractionRef = useRef(false);
+  const sidebarPreferenceQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [userPhoto, setUserPhoto] = useState<UserPhoto>(logo1);
   const [isMounted, setIsMounted] = useState(false);
@@ -75,6 +78,9 @@ export default function Sidebar() {
 
         setUserName(parsedUser.name || "usuário");
         setUserPhoto(photo || logo1);
+        if (typeof parsedUser.sidebarCollapsed === "boolean") {
+          setIsCollapsed(parsedUser.sidebarCollapsed);
+        }
       } catch {
         setUserPhoto(logo1);
         setUserName("usuário");
@@ -95,6 +101,9 @@ export default function Sidebar() {
         window.localStorage.setItem("afiliados_netbox_user", JSON.stringify(current));
         setUserName(profile.name || "usuÃ¡rio");
         setUserPhoto(profile.photoUrl || logo1);
+        if (!sidebarInteractionRef.current) {
+          setIsCollapsed(Boolean(profile.sidebarCollapsed));
+        }
       })
       .catch(() => {
         // Mantém os dados locais caso a consulta falhe temporariamente.
@@ -116,7 +125,26 @@ export default function Sidebar() {
   }, []);
 
   function handleToggleSidebar() {
-    setIsCollapsed((current) => !current);
+    const nextCollapsed = !isCollapsed;
+    sidebarInteractionRef.current = true;
+    setIsCollapsed(nextCollapsed);
+
+    try {
+      const storedUser = window.localStorage.getItem("afiliados_netbox_user");
+      const current = storedUser ? JSON.parse(storedUser) : {};
+      window.localStorage.setItem(
+        "afiliados_netbox_user",
+        JSON.stringify({ ...current, sidebarCollapsed: nextCollapsed })
+      );
+    } catch {
+      // The server remains the source of truth if local storage is unavailable.
+    }
+
+    sidebarPreferenceQueueRef.current = sidebarPreferenceQueueRef.current
+      .catch(() => undefined)
+      .then(() => salvarPreferenciaSidebar(nextCollapsed))
+      .then(() => undefined)
+      .catch(() => undefined);
   }
 
   function handleLogout() {
@@ -228,17 +256,6 @@ export default function Sidebar() {
           </li>
 
           <li className={styles.button}>
-            <Link aria-current={pathname === "/fluxograma-conversoes" ? "page" : undefined}
-              href="/fluxograma-conversoes"
-              className={styles.menuItem}
-              aria-label="Fluxograma de conversões"
-            >
-              <FiGitBranch className={styles.icon} />
-              <span className={styles.itemLabel}>Fluxograma</span>
-            </Link>
-          </li>
-
-          <li className={styles.button}>
             <Link aria-current={pathname === "/relatorios" ? "page" : undefined}
               href="/relatorios"
               className={styles.menuItem}
@@ -251,26 +268,13 @@ export default function Sidebar() {
 
           <li className={styles.button}>
             <Link
-              href="/links-campanhas/relatorios/cliques"
-              className={`${styles.menuItem} ${pathname === "/links-campanhas/relatorios/cliques" ? styles.menuItemActive : ""}`}
-              aria-label="Cliques"
-              aria-current={pathname === "/links-campanhas/relatorios/cliques" ? "page" : undefined}
+              href="/links-campanhas/relatorios/link"
+              className={`${styles.menuItem} ${pathname === "/links-campanhas/relatorios/link" ? styles.menuItemActive : ""}`}
+              aria-label="Link Individual"
+              aria-current={pathname === "/links-campanhas/relatorios/link" ? "page" : undefined}
             >
-              <FiMousePointer className={styles.icon} />
-              <span className={styles.itemLabel}>Cliques</span>
-            </Link>
-          </li>
-
-          <li className={styles.button}>
-            <Link
-              id="navigation-locomotiva-campaign"
-              href="/campanha-locomotiva"
-              className={`${styles.menuItem} ${pathname === '/campanha-locomotiva' ? styles.menuItemActive : ''}`}
-              aria-current={pathname === '/campanha-locomotiva' ? 'page' : undefined}
-              aria-label="Campanha Locomotiva"
-            >
-              <FiUsers className={styles.icon} />
-              <span className={styles.itemLabel}>Campanha Locomotiva</span>
+              <FiLink className={styles.icon} />
+              <span className={styles.itemLabel}>Link Individual</span>
             </Link>
           </li>
           <li className={styles.button}>
