@@ -586,6 +586,10 @@
   background: #eaf4ff;
   outline: none;
 }
+.copyReportLinkButton:disabled { opacity: .55; cursor: not-allowed; }
+.affiliateLinkActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.refreshingIcon { animation: affiliateLinksRefreshSpin .7s linear infinite; }
+@keyframes affiliateLinksRefreshSpin { to { transform: rotate(360deg); } }
 .tableWrap {
   width: 100%;
   overflow-x: auto;
@@ -937,6 +941,24 @@
 .linkPreviewFrame { display: block; width: 100%; min-height: min(62vh, 580px); border: 1px solid #d7e1ef; border-radius: 11px; background: #f8fafc; }
 .linkPreviewNote, .linkPreviewUnavailable { margin: 10px 0 0; color: #60728e; font-size: 11px; line-height: 1.45; }
 .linkPreviewUnavailable { padding: 12px; border-radius: 9px; background: #fff7ed; color: #9a3412; }
+.whatsappDestinationPreview { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 11px; min-height: min(62vh, 580px); padding: 12px; border: 1px solid #dce6df; border-radius: 14px; background: #fff; }
+.whatsappChatWindow { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 390px; overflow: hidden; border: 1px solid #dce6df; border-radius: 11px; background: #f0f2ed; }
+.whatsappChatHeader { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 12px; background: #075e54; color: #fff; }
+.whatsappChatAvatar { display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #f15c35; color: #fff; font-size: 16px; font-weight: 900; }
+.whatsappChatContact { display: grid; gap: 2px; min-width: 0; }
+.whatsappChatContact strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.whatsappChatContact small { color: #d1eee8; font-size: 10px; }
+.whatsappChatMessages { display: flex; align-items: flex-end; justify-content: flex-end; min-height: 0; padding: 14px 10px; background-color: #efeae2; background-image: radial-gradient(circle at 20% 25%, rgba(75, 97, 78, .08) 0 2px, transparent 2.5px), radial-gradient(circle at 78% 70%, rgba(75, 97, 78, .07) 0 3px, transparent 3.5px), radial-gradient(circle at 45% 82%, rgba(75, 97, 78, .06) 0 2px, transparent 2.5px); background-size: 42px 42px, 58px 58px, 49px 49px; }
+.whatsappPreviewPhone { margin: 0; color: #33483d; font-size: 13px; }
+.whatsappMessageBubble { display: grid; gap: 8px; width: fit-content; max-width: 94%; padding: 10px 11px 7px; border: 1px solid #cbe8c2; border-radius: 10px 10px 3px 10px; background: #d9fdd3; color: #182b20; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 2px 5px rgba(25, 55, 32, .12); }
+.whatsappMessageBubble small { justify-self: end; color: #667b70; font-size: 9px; }
+.whatsappMessageBubble small span { color: #2b8e7b; font-weight: 900; letter-spacing: -2px; }
+.whatsappDestinationPreview > a { display: inline-flex; width: fit-content; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 9px; background: #1fbd5a; color: #fff; font-size: 12px; font-weight: 800; text-decoration: none; }
+.whatsappDestinationPreview > a:focus-visible { outline: 3px solid #166534; outline-offset: 3px; }
+@media (max-width: 1350px) {
+  .whatsappDestinationPreview { min-height: 430px; }
+  .whatsappChatWindow { min-height: 330px; }
+}
 .affiliateProfileCover { height: 170px; margin: 0 -14px; background-position: center; background-size: cover; }
 .affiliateProfileIdentity { position: relative; display: grid; justify-items: center; margin-top: -62px; text-align: center; }
 .affiliateProfileIdentity > :global(img), .affiliateProfileIdentity > :global(span) { width: 112px; height: 112px; padding: 4px; border: 4px solid #f0440b; border-radius: 50%; background: #fff; box-sizing: border-box; object-fit: cover; }
@@ -1005,6 +1027,9 @@
   gap: 14px;
   align-items: start;
 }
+.affiliateLinksRow { display: grid; grid-template-columns: minmax(300px, 31%) minmax(0, 1fr); align-items: start; gap: 14px; margin-top: 14px; }
+.affiliateLinksRow > * { min-width: 0; }
+.affiliateLinksPreviewSpacer { min-height: 1px; }
 .individualReport {
   min-width: 0;
 }
@@ -1099,6 +1124,7 @@
   .affiliateReportLayout {
     grid-template-columns: minmax(260px, 38%) minmax(0, 1fr);
   }
+  .affiliateLinksRow { grid-template-columns: minmax(260px, 38%) minmax(0, 1fr); }
   .individualKpiGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1142,6 +1168,7 @@
   .affiliateReportLayout {
     grid-template-columns: 1fr;
   }
+  .affiliateLinksRow { grid-template-columns: minmax(0, 1fr); }
   .affiliatePicker { justify-content: space-between; gap: 8px; padding: 8px; }
   .affiliatePickerFaces { padding-left: 7px; }
   .affiliatePickerFaces button { width: 42px; height: 42px; flex-basis: 42px; margin-left: -7px; border-width: 2px; }

@@ -16,6 +16,8 @@ import {
   FiBarChart2,
   FiCreditCard,
   FiEdit2,
+  FiExternalLink,
+  FiFile,
   FiGitBranch,
   FiGrid,
   FiLink,
@@ -72,6 +74,102 @@ function displayCompactLinkName(link: AffiliateLink, affiliateName: string) {
     .replace(/\s{2,}/g, " ")
     .trim();
   return withoutAffiliate || originalName;
+}
+
+function getPublicLinkPreviewUrl(destination: string) {
+  try {
+    const url = new URL(destination);
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+    const isLocalHostname =
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname === "[::1]" ||
+      hostname.startsWith("[fc") ||
+      hostname.startsWith("[fd") ||
+      hostname.startsWith("[fe80:");
+    const isPrivateIpv4 =
+      /^(10|127|169\.254|192\.168)\./.test(hostname) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(hostname);
+
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      !hostname ||
+      isLocalHostname ||
+      isPrivateIpv4 ||
+      url.username ||
+      url.password
+    ) {
+      return "";
+    }
+
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+function getLinkPreviewSandbox(previewUrl: string) {
+  const hostname = new URL(previewUrl).hostname.toLowerCase();
+  const isNetboxSite =
+    hostname === "netbox.net.br" || hostname.endsWith(".netbox.net.br");
+  const isWhatsAppSite =
+    hostname === "whatsapp.com" ||
+    hostname.endsWith(".whatsapp.com") ||
+    hostname === "wa.me";
+
+  return isNetboxSite || isWhatsAppSite
+    ? "allow-scripts allow-same-origin allow-forms"
+    : "allow-scripts allow-forms";
+}
+
+function getWhatsappPreviewPhone(link: AffiliateLink) {
+  const destinations = [link.whatsappLink, link.originalUrl, link.promoLink];
+
+  for (const destination of destinations) {
+    try {
+      const url = new URL(destination);
+      const phoneFromQuery = url.searchParams.get("phone");
+      const phoneFromPath = url.pathname
+        .split("/")
+        .find((segment) => /^\+?\d{8,15}$/.test(segment));
+      const digits = (phoneFromQuery || phoneFromPath || "").replace(/\D/g, "");
+
+      if (digits.length >= 8) return `+${digits}`;
+    } catch {
+      continue;
+    }
+  }
+
+  return "";
+}
+
+function getWhatsappPreviewMessage(link: AffiliateLink) {
+  const destinations = [link.whatsappLink, link.originalUrl, link.promoLink];
+
+  for (const destination of destinations) {
+    try {
+      const url = new URL(destination);
+      const rawMessage = url.searchParams.get("text") || url.searchParams.get("message");
+      if (!rawMessage) continue;
+
+      let decodedMessage = rawMessage;
+      try {
+        decodedMessage = decodeURIComponent(rawMessage);
+      } catch {
+        // URLSearchParams já decodifica o texto; mantém o valor original sem dupla codificação.
+      }
+
+      return decodedMessage
+        .replace(/[\u200B-\u200D\uFEFF\uFFFD]/g, "")
+        .replace(/[*_~`]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    } catch {
+      continue;
+    }
+  }
+
+  return "";
 }
 
 type ConversionWithAffiliate = AffiliateConversion & {
@@ -874,7 +972,11 @@ function AffiliateDetailedCard({
         {block.links.length === 0 ? (
           <p className={styles.emptyInlineText}>Nenhum link cadastrado.</p>
         ) : (
-          <div className={styles.showcaseLinkList}>
+          <div
+            className={styles.showcaseLinkList}
+            tabIndex={0}
+            aria-label="Cartões de links do afiliado; role horizontalmente para ver todos"
+          >
             {block.links.map((link) => (
               <AffiliateShowcaseLink
                 key={link.id}
@@ -1017,6 +1119,7 @@ function AffiliateShowcaseLink({
   onSelectPerformance: () => void;
 }) {
   const isWhatsAppLink = link.linkType === "whatsapp";
+  const isCampaignLink = link.linkType === "campaign";
   const hasClientData = (link.conversionEvents ?? []).some(
     hasIdentifiedClientConversion,
   );
@@ -1032,14 +1135,30 @@ function AffiliateShowcaseLink({
       ? { label: "Link de campanha", Icon: BsMegaphoneFill, className: styles.showcaseLinkTypeCampaign }
       : { label: "Link individual", Icon: FiLink, className: styles.showcaseLinkTypeIndividual };
   const TypeIcon = typeMeta.Icon;
+  const previewUrl = getPublicLinkPreviewUrl(link.originalUrl);
+  const previewSandbox = previewUrl
+    ? getLinkPreviewSandbox(previewUrl)
+    : "allow-scripts allow-forms";
+  const [previewLoadFailed, setPreviewLoadFailed] = useState(false);
+  const whatsappPreviewPhone = isWhatsAppLink
+    ? getWhatsappPreviewPhone(link)
+    : "";
+  const whatsappPreviewMessage = isWhatsAppLink
+    ? getWhatsappPreviewMessage(link)
+    : "";
 
   return (
     <section
+      id={`affiliate-link-card-${link.id}`}
       className={cx(
         styles.showcaseLinkCard,
+        isWhatsAppLink && styles.showcaseLinkCardWhatsapp,
+        isCampaignLink && styles.showcaseLinkCardCampaign,
         hasConversions && styles.showcaseLinkCardConverted,
         selectedForPerformance && styles.showcaseLinkCardSelected,
       )}
+      data-component="affiliate-link-card"
+      data-link-id={link.id}
       role="button"
       tabIndex={0}
       aria-pressed={selectedForPerformance}
@@ -1051,14 +1170,110 @@ function AffiliateShowcaseLink({
         }
       }}
     >
+      <div className={styles.showcaseLinkPreview}>
+        {isWhatsAppLink ? (
+          <div
+            id={`affiliate-whatsapp-preview-${link.id}`}
+            className={styles.showcaseWhatsappPreview}
+            data-component="affiliate-whatsapp-preview"
+            role="img"
+            aria-label={`Prévia WhatsApp Web${whatsappPreviewPhone ? ` para ${whatsappPreviewPhone}` : ""}${whatsappPreviewMessage ? `. Mensagem: ${whatsappPreviewMessage}` : ""}`}
+          >
+            <div className={styles.showcaseWhatsappPreviewHeader}>
+              <Image
+                className={styles.showcaseWhatsappPreviewLogo}
+                src="/conversion-icons/whatsapp.png"
+                alt=""
+                width={20}
+                height={20}
+              />
+              <strong>WhatsApp Web</strong>
+              <span>Destino do link</span>
+            </div>
+            <div className={styles.showcaseWhatsappPreviewConversation}>
+              <div className={styles.showcaseWhatsappMessageBubble}>
+                <p className={styles.showcaseWhatsappPreviewMessage}>
+                  {whatsappPreviewMessage || "Este link abre uma conversa no WhatsApp."}
+                </p>
+                <small>agora <span aria-label="Enviada e entregue">✓✓</span></small>
+              </div>
+            </div>
+            <div className={styles.showcaseWhatsappPreviewFooter}>
+              <span>Mensagem pronta no WhatsApp</span>
+              {whatsappPreviewPhone && <strong>{whatsappPreviewPhone}</strong>}
+            </div>
+          </div>
+        ) : isCampaignLink ? (
+          <div
+            id={`affiliate-campaign-preview-${link.id}`}
+            className={styles.showcaseCampaignPreview}
+            data-component="affiliate-campaign-preview"
+            role="img"
+            aria-label={`Prévia da campanha ${link.campaignName || displayCompactLinkName(link, affiliateName)}`}
+          >
+            <div className={styles.showcaseCampaignPreviewHeader}>
+              <BsMegaphoneFill aria-hidden="true" />
+              <span>Campanha</span>
+              <FiExternalLink aria-hidden="true" />
+            </div>
+            <div className={styles.showcaseCampaignPreviewContent}>
+              <small>NETBOX FIBRA</small>
+              <strong>{link.campaignName || displayCompactLinkName(link, affiliateName)}</strong>
+              <span>{formatDisplayLink(link.originalUrl)}</span>
+            </div>
+            <div className={styles.showcaseCampaignPreviewFooter}>
+              <FiLink aria-hidden="true" />
+              <span>Destino da campanha</span>
+            </div>
+          </div>
+        ) : previewUrl && !previewLoadFailed ? (
+          <iframe
+            src={previewUrl}
+            title={`Prévia do site ${displayCompactLinkName(link, affiliateName)}`}
+            width={1920}
+            height={1080}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            sandbox={previewSandbox}
+            tabIndex={-1}
+            onError={() => setPreviewLoadFailed(true)}
+          />
+        ) : previewUrl ? (
+          <div
+            className={styles.showcaseLinkPreviewError}
+            role="img"
+            aria-label="Não foi possível carregar a prévia do site."
+          >
+            <FiFile aria-hidden="true" />
+          </div>
+        ) : (
+          <div className={styles.showcaseLinkPreviewUnavailable} aria-hidden="true">
+            <FiGrid />
+            <span>Prévia indisponível</span>
+          </div>
+        )}
+      </div>
+
+
       <div className={styles.showcaseLinkMain}>
         <span className={cx(styles.showcaseLinkTypeIcon, typeMeta.className)} title={typeMeta.label} aria-label={typeMeta.label}><TypeIcon aria-hidden="true" /></span>
         <div className={styles.showcaseLinkInfo}>
-          <strong>Nome: {displayCompactLinkName(link, affiliateName)}</strong>
+          <strong title={displayCompactLinkName(link, affiliateName)}>{displayCompactLinkName(link, affiliateName)}</strong>
           <span title={link.originalUrl}>Destino: {formatDisplayLink(link.originalUrl)}</span>
-          <a href={link.promoLink} target="_blank" rel="noopener noreferrer" title={link.promoLink}>Afiliado: {formatDisplayLink(link.promoLink)}</a>
         </div>
       </div>
+
+      <a
+        id={`affiliate-link-url-${link.id}`}
+        className={styles.showcaseLinkPromoUrl}
+        href={link.promoLink}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={link.promoLink}
+      >
+        <FiExternalLink aria-hidden="true" />
+        <span>{formatDisplayLink(link.promoLink)}</span>
+      </a>
 
       <div
         className={cx(
@@ -1067,7 +1282,7 @@ function AffiliateShowcaseLink({
         )}
       >
         <span>
-          Links: <strong>{link.shortCode}</strong>
+          Código: <strong>{link.shortCode}</strong>
         </span>
         <span>
           Cliques: <strong>{link.clicks}</strong>
@@ -1097,20 +1312,23 @@ function AffiliateShowcaseLink({
       <div className={styles.showcaseLinkActions}>
         <button
           type="button"
+          className={styles.showcaseLinkCopyButton}
+          onClick={() => onCopyLink(link.promoLink)}
+          aria-label={`Copiar link ${link.name || link.shortCode}`}
+          title="Copiar link"
+        >
+          <FiCopy aria-hidden="true" />
+          <span>Copiar link</span>
+        </button>
+        <button
+          type="button"
+          className={styles.showcaseLinkDeleteButton}
           onClick={() => onDeleteLink(link.id, link.name)}
           disabled={deleting}
           aria-label={`Apagar link ${link.name || link.shortCode}`}
           title="Apagar link"
         >
           <FiTrash2 aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onCopyLink(link.promoLink)}
-          aria-label={`Copiar link ${link.name || link.shortCode}`}
-          title="Copiar link"
-        >
-          <FiCopy aria-hidden="true" />
         </button>
       </div>
     </section>

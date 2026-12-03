@@ -230,7 +230,7 @@ export default function AffiliateProfileEditor({
     const reader = new FileReader();
     reader.onload = () => {
       const source = String(reader.result || "");
-      const image = new Image();
+      const image = new window.Image();
       image.onload = () => setCrop({ target, source, zoom: 1 });
       image.onerror = () => setError("Não foi possível abrir a imagem.");
       image.src = source;
@@ -241,7 +241,7 @@ export default function AffiliateProfileEditor({
 
   function confirmCrop() {
     if (!crop) return;
-    const image = new Image();
+    const image = new window.Image();
     image.onload = () => {
       const width = crop.target === "photoUrl" ? 512 : 1600;
       const height = crop.target === "photoUrl" ? 512 : 600;

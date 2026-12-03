@@ -434,73 +434,9 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
 
   return (
     <div className={`${conteine.contreine} ${styles.glassShell}`}>
-      <div className={`${styles.affiliatePageLayout} ${view === "edit" ? styles.affiliateEditLayout : view === "new" ? styles.affiliateNewLayout : ""}`}>
-      <div className={`${styles.glassPage} ${view === "edit" ? styles.hiddenEditSource : ""}`}>
-        {view === "new" ? <header className={styles.newAffiliateHeader}><span>Afiliados</span><h2>Cadastrar novo afiliado</h2><p>Crie um perfil completo para organizar links, campanhas e resultados.</p></header> : <h2>Editar afiliado</h2>}
-
-        {view === "new" && <form id="affiliate-create-form" className={styles.newAffiliateForm} onSubmit={handleSubmit}>
-          <label className={styles.photoField}><span><Avatar name={name || "Novo afiliado"} photoUrl={photoUrl} alt="Prévia da foto" /></span><b>Foto do afiliado</b><input type="file" accept="image/*" onChange={(event) => selectPhoto(event.target.files?.[0], "new")} />{photoUrl && <button type="button" onClick={() => setPhotoUrl("")}>Remover foto</button>}</label>
-          <label className={styles.field}><span>Nome completo</span><input
-            id="affiliate-name"
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Ex.: Mariana Costa"
-            autoComplete="name"
-          /></label>
-
-          <div className={styles.row}>
-            <div className={styles.field}>
-              <label>Telefone</label>
-              <input
-                type="text"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="(63) 99999-9999"
-                autoComplete="tel"
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label>E-mail</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="nome@empresa.com"
-                autoComplete="email"
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label>Cidade</label>
-              <select
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-                disabled={loadingCities}
-              >
-                {loadingCities && <option>Carregando cidades...</option>}
-                {!loadingCities && cities.length === 0 && (
-                  <option>Nenhuma cidade encontrada</option>
-                )}
-                {cities.map((cidade) => (
-                  <option key={cidade.id} value={cidade.name}>
-                    {cidade.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className={styles.button}>
-            <button type="submit" disabled={submitting}>
-              {submitting ? "Criando..." : "Criar"}
-            </button>
-          </div>
-
-          {error && <p role="alert" style={{ color: "#b00020" }}>{error}</p>}
-          {message && <p role="status" style={{ color: "#137333" }}>{message}</p>}
-        </form>}
+      <div className={`${styles.affiliatePageLayout} ${styles.affiliateEditLayout}`}>
+      <div className={`${styles.glassPage} ${styles.hiddenEditSource}`}>
+        <h2>Editar afiliado</h2>
 
         {view === "edit" && <div style={{ marginTop: 24 }}>
           <div className={styles.listHeader}>

@@ -270,7 +270,9 @@ export default function ReportDashboard({ kind }: { kind: ReportKind }) {
             />
           </>
         )}
-        {kind === "link" && <AffiliateLinkReport campaigns={campaigns} />}
+        {kind === "link" && (
+          <AffiliateLinkReport campaigns={campaigns} onRefresh={refreshFromEvent} />
+        )}
         {kind === "campanha" && (
           <CampaignReport
             campaigns={campaigns}

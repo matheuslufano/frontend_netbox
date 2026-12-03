@@ -21,6 +21,7 @@ import {
   FiLink,
   FiMousePointer,
   FiSearch,
+  FiRefreshCw,
   FiStar,
   FiTarget,
   FiUser,
@@ -33,8 +34,10 @@ import type {
   CampaignLink,
   CampaignClickEvent,
   Affiliate,
+  AffiliateStats,
+  WhatsAppLinkItem,
 } from "@/lib/api";
-import { buscarEstatisticasAfiliado, listarAfiliados } from "@/lib/api";
+import { buscarEstatisticasAfiliado, listarAfiliados, listarLinksWhatsApp } from "@/lib/api";
 import {
   EmptyState,
   ReportKpiCard,
@@ -64,8 +67,10 @@ type RankedLink = {
 
 export default function AffiliateLinkReport({
   campaigns,
+  onRefresh,
 }: {
   campaigns: Campaign[];
+  onRefresh: () => void;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -73,8 +78,13 @@ export default function AffiliateLinkReport({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [affiliateProfiles, setAffiliateProfiles] = useState<Affiliate[]>([]);
-  const [automaticRating, setAutomaticRating] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [refreshingLinks, setRefreshingLinks] = useState(false);
+  const [affiliateLinkData, setAffiliateLinkData] = useState<{
+    affiliateId: number;
+    stats: AffiliateStats;
+    whatsappConfigs: WhatsAppLinkItem[];
+  } | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
@@ -213,7 +223,35 @@ export default function AffiliateLinkReport({
       : affiliates[0]?.id || null;
   const activeAffiliate =
     affiliates.find((affiliate) => affiliate.id === activeAffiliateId) || null;
-  const rows = allRows.filter(
+  useEffect(() => {
+    if (!activeAffiliateId) return;
+    let cancelled = false;
+    void Promise.allSettled([
+      buscarEstatisticasAfiliado(activeAffiliateId),
+      listarLinksWhatsApp(),
+    ])
+      .then(([statsResult, configsResult]) => {
+        if (cancelled) return;
+        if (statsResult.status !== "fulfilled") return;
+        setAffiliateLinkData({
+          affiliateId: activeAffiliateId,
+          stats: statsResult.value,
+          whatsappConfigs: configsResult.status === "fulfilled" ? configsResult.value : [],
+        });
+      });
+    return () => { cancelled = true; };
+  }, [activeAffiliateId, campaigns]);
+  const affiliateLinkStats = affiliateLinkData?.affiliateId === activeAffiliateId
+    ? affiliateLinkData.stats
+    : null;
+  const whatsappLinkConfigs = affiliateLinkData?.affiliateId === activeAffiliateId
+    ? affiliateLinkData.whatsappConfigs
+    : [];
+  const affiliateStatsRows = useMemo(
+    () => buildAffiliateStatsRows(affiliateLinkStats, activeAffiliate, bounds, allRows),
+    [activeAffiliate, affiliateLinkStats, allRows, bounds],
+  );
+  const rows = [...allRows, ...affiliateStatsRows].filter(
     (row) => row.link.affiliate?.id === activeAffiliateId,
   );
   const selected = selectedLinkId === null
@@ -223,19 +261,11 @@ export default function AffiliateLinkReport({
       ) || null;
   const affiliateLinks = selected ? rows : [];
 
-  useEffect(() => {
-    if (!activeAffiliateId || activeAffiliate?.ratingMode !== "AUTO") {
-      setAutomaticRating(null);
-      return;
-    }
-    let cancelled = false;
-    void buscarEstatisticasAfiliado(activeAffiliateId).then((stats) => {
-      if (cancelled) return;
-      const conversionRate = stats.totalClicks > 0 ? stats.totalConversions / stats.totalClicks : 0;
-      setAutomaticRating(Math.min(5, Math.round(conversionRate * 5000) / 100));
-    }).catch(() => { if (!cancelled) setAutomaticRating(null); });
-    return () => { cancelled = true; };
-  }, [activeAffiliate?.ratingMode, activeAffiliateId]);
+  const automaticRating = affiliateLinkStats
+    ? Math.min(5, Math.round((affiliateLinkStats.totalClicks > 0
+      ? affiliateLinkStats.totalConversions / affiliateLinkStats.totalClicks
+      : 0) * 5000) / 100)
+    : null;
 
   function selectRow(row: RankedLink, navigate = true) {
     const nextAffiliateId = row.link.affiliate?.id || null;
@@ -275,12 +305,18 @@ export default function AffiliateLinkReport({
   async function copySelectedLink() {
     if (!selected) return;
     try {
-      await navigator.clipboard.writeText(selected.link.whatsappLink);
+      await navigator.clipboard.writeText(selected.link.promoLink || selected.link.whatsappLink);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
     }
+  }
+
+  function refreshAffiliateLinks() {
+    setRefreshingLinks(true);
+    onRefresh();
+    window.setTimeout(() => setRefreshingLinks(false), 700);
   }
 
   return (
@@ -315,9 +351,6 @@ export default function AffiliateLinkReport({
             canEditCommercial={["ADMIN", "MANAGER"].includes(currentUserRole)}
             automaticRating={automaticRating}
           />
-          {selectedLinkId !== null && selected && (
-            <LinkDestinationPreview link={selected.link} />
-          )}
         </div>
         <div className={styles.individualReport}>
           <section
@@ -429,21 +462,10 @@ export default function AffiliateLinkReport({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              className={styles.copyReportLinkButton}
-              onClick={() => void copySelectedLink()}
-              disabled={!selected || selectedLinkId === null}
-            >
-              <FiCopy aria-hidden="true" />
-              {copied ? "Link copiado" : "Copiar link"}
-            </button>
           </section>
           {selected ? (
             <AffiliateDetail
               row={selected}
-              affiliateLinks={affiliateLinks}
-              onSelect={selectRow}
               boundsLabel={bounds.label}
               bounds={bounds}
             />
@@ -458,6 +480,40 @@ export default function AffiliateLinkReport({
           )}
         </div>
       </div>
+      {selected && (
+        <div id="individual-link-links-row" className={styles.affiliateLinksRow}>
+          {selectedLinkId !== null ? (
+            <LinkDestinationPreview
+              link={selected.link}
+              whatsappConfig={whatsappLinkConfigs.find((item) => item.link.id === selected.link.id)}
+            />
+          ) : (
+            <div className={styles.affiliateLinksPreviewSpacer} aria-hidden="true" />
+          )}
+          <ReportSection
+            title="Links do afiliado"
+            description="Clique em uma linha para detalhar o link."
+            actions={(
+              <div className={styles.affiliateLinkActions}>
+                <button type="button" className={styles.copyReportLinkButton} onClick={refreshAffiliateLinks}>
+                  <FiRefreshCw aria-hidden="true" className={refreshingLinks ? styles.refreshingIcon : undefined} />
+                  Atualizar links
+                </button>
+                <button type="button" className={styles.copyReportLinkButton} onClick={() => void copySelectedLink()} disabled={selected.link.id <= 0 || (!selected.link.promoLink && !selected.link.whatsappLink)}>
+                  <FiCopy aria-hidden="true" />
+                  {copied ? "Link copiado" : "Copiar link"}
+                </button>
+              </div>
+            )}
+          >
+            <AffiliateLinksTable
+              rows={affiliateLinks}
+              selectedLinkId={selected.link.id || null}
+              onSelect={selectRow}
+            />
+          </ReportSection>
+        </div>
+      )}
     </div>
   );
 }
@@ -646,7 +702,109 @@ function AffiliatePicker({
   );
 }
 
-function LinkDestinationPreview({ link }: { link: CampaignLink }) {
+function buildAffiliateStatsRows(
+  stats: AffiliateStats | null,
+  affiliate: Affiliate | null,
+  bounds: ReturnType<typeof periodBounds>,
+  campaignRows: RankedLink[],
+) {
+  if (!stats || !affiliate) return [];
+  const existingIds = new Set(campaignRows.map((row) => row.link.id));
+  return stats.links
+    .filter((item) => !existingIds.has(item.id))
+    .map((item) => {
+      const conversions: CampaignConversionEvent[] = (item.conversionEvents || []).map((event) => {
+        const converted = [event.type, event.source, event.product].some((value) =>
+          String(value || "").toLowerCase().includes("sgp"),
+        );
+        const status = converted
+          ? "CONVERTED"
+          : event.visitorName || event.visitorPhone
+            ? "LEAD_IDENTIFIED"
+            : event.attendanceId
+              ? "ATTENDANCE_STARTED"
+              : "WHATSAPP_STARTED";
+        return {
+          id: event.id,
+          customerName: event.visitorName || "Cliente identificado",
+          customerPhone: event.visitorPhone,
+          customerDocument: event.visitorDocument,
+          city: event.visitorCity,
+          plan: event.product,
+          seller: null,
+          attendanceId: event.attendanceId || null,
+          sgpCustomerId: null,
+          convertedAt: event.convertedAt,
+          sgpConvertedAt: null,
+          firstClickAt: null,
+          whatsappStartedAt: event.convertedAt,
+          attendanceStartedAt: event.attendanceId ? event.convertedAt : null,
+          leadCreatedAt: status === "LEAD_IDENTIFIED" ? event.convertedAt : null,
+          lastAttendanceAt: event.convertedAt,
+          status,
+          statusName: status,
+          stageName: null,
+          convertedInSgp: converted,
+          sgpStatus: converted ? "CONVERTED" : "NOT_VERIFIED",
+          attributionStatus: "TRACKED",
+          source: event.source,
+          history: [],
+        };
+      });
+      const clickEvents: CampaignClickEvent[] = (item.clickEvents || []).map((event) => ({
+        id: event.id,
+        clickedAt: event.clickedAt,
+        city: event.city,
+        source: event.source,
+      }));
+      const link: CampaignLink = {
+        id: item.id,
+        createdAt: item.latestClickAt || conversions[0]?.convertedAt || new Date().toISOString(),
+        name: item.name,
+        displayName: item.name,
+        originalUrl: item.originalUrl,
+        shortCode: item.shortCode,
+        promoLink: item.promoLink,
+        clicks: item.clicks,
+        clickEvents,
+        conversions: item.conversions,
+        conversionEvents: conversions,
+        whatsappLink: item.whatsappLink,
+        linkType: item.linkType,
+        affiliate: {
+          id: affiliate.id,
+          name: affiliate.name,
+          email: affiliate.email,
+          city: affiliate.city,
+          photoUrl: affiliate.photoUrl,
+        },
+      };
+      const campaign: Campaign = {
+        id: -item.id,
+        name: item.campaignName || (item.linkType === "whatsapp" ? "WhatsApp individual" : "Link individual"),
+        destinationUrl: item.originalUrl,
+        createdAt: link.createdAt,
+        totalLinks: 1,
+        totalAffiliates: 1,
+        totalClicks: item.clicks,
+        totalConversions: item.conversions,
+        topAffiliate: { id: affiliate.id, name: affiliate.name, email: affiliate.email, city: affiliate.city },
+        topLink: link,
+        links: [link],
+      };
+      return buildRankedLink(link, campaign, bounds);
+    });
+}
+
+function LinkDestinationPreview({
+  link,
+  whatsappConfig,
+}: {
+  link: CampaignLink;
+  whatsappConfig?: WhatsAppLinkItem;
+}) {
+  const isWhatsApp = link.linkType === "whatsapp";
+  const whatsappDetails = isWhatsApp ? parseWhatsAppDestination(link, whatsappConfig) : null;
   let destinationUrl = "";
   try {
     const parsedUrl = new URL(link.originalUrl);
@@ -674,7 +832,27 @@ function LinkDestinationPreview({ link }: { link: CampaignLink }) {
           </a>
         )}
       </header>
-      {destinationUrl ? (
+      {isWhatsApp ? (
+        <>
+          <p className={styles.linkPreviewAddress}>{whatsappDetails?.url || "Conversa do WhatsApp"}</p>
+          <div id="individual-link-whatsapp-preview" className={styles.whatsappDestinationPreview} data-component="whatsapp-conversation-preview">
+            <div className={styles.whatsappChatWindow}>
+              <header className={styles.whatsappChatHeader}>
+                <span className={styles.whatsappChatAvatar} aria-hidden="true">N</span>
+                <span className={styles.whatsappChatContact}><strong>Netbox WhatsApp</strong><small>online</small></span>
+              </header>
+              <div className={styles.whatsappChatMessages} aria-label="Simulação da conversa no WhatsApp">
+                <div className={styles.whatsappMessageBubble}>
+                  {whatsappDetails?.message || "A mensagem configurada será carregada ao abrir este link no WhatsApp."}
+                  <small>agora <span aria-label="Enviada e entregue">✓✓</span></small>
+                </div>
+              </div>
+            </div>
+            {whatsappDetails?.phone && <p className={styles.whatsappPreviewPhone}>Conversa com <strong>{whatsappDetails.phone}</strong></p>}
+            <a href={whatsappDetails?.url || link.whatsappLink || link.promoLink} target="_blank" rel="noreferrer">Abrir conversa no WhatsApp <FiExternalLink aria-hidden="true" /></a>
+          </div>
+        </>
+      ) : destinationUrl ? (
         <>
           <p className={styles.linkPreviewAddress}>{destinationUrl}</p>
           <iframe
@@ -695,6 +873,35 @@ function LinkDestinationPreview({ link }: { link: CampaignLink }) {
       )}
     </aside>
   );
+}
+
+function parseWhatsAppDestination(link: CampaignLink, config?: WhatsAppLinkItem) {
+  if (config) {
+    const digits = config.whatsappNumber.replace(/\D/g, "");
+    return {
+      url: config.whatsappUrl,
+      phone: digits ? `+${digits}` : "",
+      message: config.finalMessage || config.originalMessage || "",
+    };
+  }
+  const candidates = [link.originalUrl, link.whatsappLink, link.promoLink];
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate);
+      const phone = url.searchParams.get("phone") || url.pathname.match(/(?:wa\.me|send)\/(\+?\d+)/i)?.[1] || "";
+      const message = url.searchParams.get("text") || url.searchParams.get("message") || "";
+      if (/whatsapp|wa\.me/i.test(url.hostname) || message || phone) {
+        return { url: url.toString(), phone: phone ? `+${phone.replace(/\D/g, "")}` : "", message: decodeURIComponentSafe(message.replace(/\+/g, " ")) };
+      }
+    } catch {
+      continue;
+    }
+  }
+  return { url: link.whatsappLink || link.promoLink || "", phone: "", message: "" };
+}
+
+function decodeURIComponentSafe(value: string) {
+  try { return decodeURIComponent(value); } catch { return value; }
 }
 
 function AffiliateProfilePanel({
@@ -888,14 +1095,10 @@ function formatRangeDate(value: string) {
 
 function AffiliateDetail({
   row,
-  affiliateLinks,
-  onSelect,
   boundsLabel,
   bounds,
 }: {
   row: RankedLink;
-  affiliateLinks: RankedLink[];
-  onSelect: (row: RankedLink) => void;
   boundsLabel: string;
   bounds: ReturnType<typeof periodBounds>;
 }) {
@@ -938,16 +1141,6 @@ function AffiliateDetail({
         <Timeline rows={buildLinkTimeline(row.link.clickEvents, bounds, row.link.createdAt)} />
       </ReportSection>
       <ConversionFunnel row={row} />
-      <ReportSection
-        title="Links do afiliado"
-        description="Clique em uma linha para detalhar o link."
-      >
-        <AffiliateLinksTable
-          rows={affiliateLinks}
-          selectedLinkId={row.link.id || null}
-          onSelect={onSelect}
-        />
-      </ReportSection>
     </>
   );
 }
