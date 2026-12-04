@@ -2,57 +2,70 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { useTheme } from "@/components/theme/ThemeProvider";
 
-const TOP_REVEAL_DISTANCE = 80;
-const DIRECTION_THRESHOLD = 10;
+const HEADER_POINTER_BUFFER = 24;
+const TOP_POINTER_REVEAL_HEIGHT = 32;
 
-/** Keeps dark navigation visible on upward scroll, at the top, and during interaction.
- * Updates only a DOM attribute; scrolling never rerenders the header or its dialogs.
+/** Reveals shared navigation at the top edge and hides it when the pointer leaves.
+ * Updates only a DOM attribute and never rerenders the header or its dialogs.
  */
 export function useHeaderScrollVisibility(keepVisible = false) {
   const headerRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
-  const { theme } = useTheme();
 
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
-    header.removeAttribute("data-scroll-hidden");
-    if (theme !== "dark" || keepVisible) return;
+    header.setAttribute("data-scroll-hidden", String(!keepVisible));
 
-    let lastPosition = Math.max(0, window.scrollY);
-    let frame: number | null = null;
-
-    const reveal = () => header.setAttribute("data-scroll-hidden", "false");
-    const update = () => {
-      frame = null;
-      const position = Math.max(0, window.scrollY);
-      const delta = position - lastPosition;
-      const interacting = header.matches(":focus-within") ||
-        Boolean(header.querySelector('dialog[open], [aria-expanded="true"]'));
-
-      if (position <= TOP_REVEAL_DISTANCE || interacting) {
+    const isInteracting = () => header.matches(":hover, :focus-within");
+    const isPointerNearHeader = (event: Pick<PointerEvent, "clientX" | "clientY">) => {
+      const bounds = header.getBoundingClientRect();
+      return event.clientX >= bounds.left - HEADER_POINTER_BUFFER &&
+        event.clientX <= bounds.right + HEADER_POINTER_BUFFER &&
+        event.clientY >= bounds.top - HEADER_POINTER_BUFFER &&
+        event.clientY <= bounds.bottom + HEADER_POINTER_BUFFER;
+    };
+    const reveal = () => {
+      header.setAttribute("data-scroll-hidden", "false");
+    };
+    const revealFromTop = (event: PointerEvent) => {
+      if (event.clientY <= TOP_POINTER_REVEAL_HEIGHT || isPointerNearHeader(event)) {
         reveal();
-        lastPosition = position;
-      } else if (Math.abs(delta) >= DIRECTION_THRESHOLD) {
-        header.setAttribute("data-scroll-hidden", String(delta > 0));
-        lastPosition = position;
+      } else if (!keepVisible && !isInteracting()) {
+        header.setAttribute("data-scroll-hidden", "true");
       }
     };
-    const onScroll = () => {
-      if (frame === null) frame = window.requestAnimationFrame(update);
+    const onMouseEnter = () => {
+      header.setAttribute("data-scroll-hidden", "false");
+    };
+    const onMouseLeave = (event: MouseEvent) => {
+      if (!keepVisible && !isInteracting() && !isPointerNearHeader(event)) {
+        header.setAttribute("data-scroll-hidden", "true");
+      }
+    };
+    const onFocusOut = () => {
+      window.requestAnimationFrame(() => {
+        if (!keepVisible && !isInteracting()) {
+          header.setAttribute("data-scroll-hidden", "true");
+        }
+      });
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointermove", revealFromTop, { passive: true });
     header.addEventListener("focusin", reveal);
+    header.addEventListener("mouseenter", onMouseEnter);
+    header.addEventListener("mouseleave", onMouseLeave);
+    header.addEventListener("focusout", onFocusOut);
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", revealFromTop);
       header.removeEventListener("focusin", reveal);
-      if (frame !== null) window.cancelAnimationFrame(frame);
+      header.removeEventListener("mouseenter", onMouseEnter);
+      header.removeEventListener("mouseleave", onMouseLeave);
+      header.removeEventListener("focusout", onFocusOut);
       header.removeAttribute("data-scroll-hidden");
     };
-  }, [pathname, theme, keepVisible]);
+  }, [pathname, keepVisible]);
 
   return headerRef;
 }

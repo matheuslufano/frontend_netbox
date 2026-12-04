@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { FiArrowLeft } from "react-icons/fi";
 import styles from "./menu.module.css";
 import workspaceStyles from "@/app/configuracoes/configuracoes.module.css";
 import conteine from "@/styles/components.module.css";
@@ -375,12 +376,12 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
 
   if (view === "home") {
     return (
-      <main className={`${conteine.contreine} ${styles.glassShell} ${styles.celebrationShell}`}>
+      <main className={`${conteine.contreine} ${styles.glassShell} ${styles.celebrationShell} ${styles.affiliateHomeShell}`}>
         <span className={styles.celebrationOverlay} aria-hidden="true">
           {Array.from({ length: 16 }, (_, index) => <i key={index} />)}
         </span>
         <section className={`${workspaceStyles.profileSearchWorkspace} ${styles.affiliateStartWorkspace}`}>
-          <div className={workspaceStyles.profileSearchHeader}>
+          <div className={`${workspaceStyles.profileSearchHeader} ${styles.affiliateHomeHeading}`}>
             <div><span>Afiliados</span><h2>O que deseja fazer?</h2></div>
           </div>
           <p className={styles.affiliateStartText}>Escolha uma opção para continuar.</p>
@@ -433,7 +434,7 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
   }
 
   return (
-    <div className={`${conteine.contreine} ${styles.glassShell}`}>
+    <div className={`${conteine.contreine} ${styles.glassShell} ${styles.affiliateEditShell}`}>
       <div className={`${styles.affiliatePageLayout} ${styles.affiliateEditLayout}`}>
       <div className={`${styles.glassPage} ${styles.hiddenEditSource}`}>
         <h2>Editar afiliado</h2>
@@ -602,7 +603,12 @@ export default function Afiliado({ view = "home" }: { view?: "home" | "new" | "e
         ) : (
           <>
             <div className={workspaceStyles.profileSearchHeader}>
-              <div><span>Editar cadastros</span><h2>Pesquisar afiliado</h2></div>
+              <div className={styles.affiliateSearchHeading}>
+                <button id="affiliate-search-back-button" type="button" className={styles.affiliateSearchBackButton} onClick={() => setWorkspaceMode("choose")} aria-label="Voltar às opções de afiliados" title="Voltar às opções de afiliados">
+                  <FiArrowLeft aria-hidden="true" />
+                </button>
+                <div><span>Editar cadastros</span><h2>Pesquisar afiliado</h2></div>
+              </div>
               <strong>{affiliates.length} perfis</strong>
             </div>
             <label className={workspaceStyles.profileEditSearch}>

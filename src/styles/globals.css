@@ -555,7 +555,7 @@ body {
   height: auto;
   margin: 0;
   overflow: hidden;
-  border-radius: 0;
+  border-radius: 16px;
 }
 
 /* Cards */
@@ -596,7 +596,7 @@ body {
   .content--crm {
     height: auto;
     margin: 0;
-    border-radius: 0;
+    border-radius: 14px;
   }
 
   .card {

@@ -16,6 +16,8 @@
 }
 .page:has(.affiliateIndividualPage) {
   min-height: 100%;
+  overflow: hidden;
+  border-radius: 24px;
   background: linear-gradient(145deg, #edf3fb, #f7faff 60%, #eaf1fa);
 }
 .surface:has(.affiliateIndividualPage) {
@@ -937,6 +939,29 @@
 .linkPreviewHeader > a { display: grid; flex: 0 0 36px; place-items: center; width: 36px; height: 36px; border: 1px solid #d7e1ef; border-radius: 9px; color: #174477; }
 .linkPreviewHeader > a:hover { border-color: #f0440b; color: #e84310; }
 .linkPreviewHeader > a:focus-visible { outline: 2px solid #f0440b; outline-offset: 2px; }
+.linkPreviewActions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.linkPreviewActions > button, .linkPreviewActions > a { display: grid; flex: 0 0 34px; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid #d7e1ef; border-radius: 9px; background: #fff; color: #174477; cursor: pointer; }
+.linkPreviewActions > button:hover, .linkPreviewActions > a:hover, .linkPreviewActions > button:focus-visible, .linkPreviewActions > a:focus-visible { border-color: #f0440b; color: #e84310; outline: none; }
+.linkPreviewActions > button:disabled { opacity: .5; cursor: not-allowed; }
+.linkRowActions { display: flex; align-items: center; gap: 5px; }
+.linkRowActionButton { display: grid; width: 30px; height: 30px; place-items: center; padding: 0; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #174477; cursor: pointer; }
+.linkRowActionButton:hover, .linkRowActionButton:focus-visible { border-color: #1584f5; background: #eaf4ff; outline: none; }
+.linkRowActionButton:disabled { opacity: .5; cursor: not-allowed; }
+.linkRowActionDelete { color: #c52222; }
+.linkActionStatus { min-height: 16px; margin: 8px 0 0; color: #52657f; font-size: 12px; }
+.linkEditorBackdrop { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .52); }
+.linkEditorDialog { display: grid; gap: 16px; width: min(100%, 520px); padding: 22px; border: 1px solid #d7e1ef; border-radius: 16px; background: #fff; box-shadow: 0 24px 70px rgba(15, 23, 42, .25); }
+.linkEditorDialog > header, .linkEditorDialog > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.linkEditorDialog h2 { margin: 0; color: #101d3d; font-size: 18px; }
+.linkEditorDialog > header button { width: 34px; height: 34px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; color: #334155; font-size: 22px; cursor: pointer; }
+.linkEditorDialog label { display: grid; gap: 7px; color: #334155; font-size: 13px; font-weight: 700; }
+.linkEditorDialog input, .linkEditorDialog textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px; color: #102045; font: inherit; font-size: 14px; }
+.linkEditorDialog input:focus, .linkEditorDialog textarea:focus { border-color: #1584f5; outline: 2px solid rgba(21, 132, 245, .16); }
+.linkEditorError { margin: 0; color: #b91c1c; font-size: 13px; }
+.linkEditorDialog > footer { justify-content: flex-end; }
+.linkEditorDialog > footer button { min-height: 36px; padding: 8px 12px; border: 1px solid #b7cce4; border-radius: 9px; background: #f8fbff; color: #125b9e; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.linkEditorDialog > footer button:last-child { border-color: #e84310; background: #e84310; color: #fff; }
+.linkEditorDialog button:disabled { opacity: .55; cursor: not-allowed; }
 .linkPreviewAddress { margin: 10px 0; overflow: hidden; color: #60728e; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .linkPreviewFrame { display: block; width: 100%; min-height: min(62vh, 580px); border: 1px solid #d7e1ef; border-radius: 11px; background: #f8fafc; }
 .linkPreviewNote, .linkPreviewUnavailable { margin: 10px 0 0; color: #60728e; font-size: 11px; line-height: 1.45; }

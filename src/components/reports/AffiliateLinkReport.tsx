@@ -24,6 +24,7 @@ import {
   FiRefreshCw,
   FiStar,
   FiTarget,
+  FiTrash2,
   FiUser,
   FiUsers,
 } from "react-icons/fi";
@@ -37,7 +38,16 @@ import type {
   AffiliateStats,
   WhatsAppLinkItem,
 } from "@/lib/api";
-import { buscarEstatisticasAfiliado, listarAfiliados, listarLinksWhatsApp } from "@/lib/api";
+import {
+  apagarLink,
+  apagarLinkWhatsApp,
+  buscarEstatisticasAfiliado,
+  editarLink,
+  editarLinkWhatsApp,
+  getApiErrorMessage,
+  listarAfiliados,
+  listarLinksWhatsApp,
+} from "@/lib/api";
 import {
   EmptyState,
   ReportKpiCard,
@@ -79,6 +89,15 @@ export default function AffiliateLinkReport({
   const [to, setTo] = useState("");
   const [affiliateProfiles, setAffiliateProfiles] = useState<Affiliate[]>([]);
   const [copied, setCopied] = useState(false);
+  const [copiedLinkId, setCopiedLinkId] = useState<number | null>(null);
+  const [editingRow, setEditingRow] = useState<RankedLink | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editUrl, setEditUrl] = useState("");
+  const [editMessage, setEditMessage] = useState("");
+  const [editError, setEditError] = useState("");
+  const [savingLink, setSavingLink] = useState(false);
+  const [busyLinkId, setBusyLinkId] = useState<number | null>(null);
+  const [linkActionFeedback, setLinkActionFeedback] = useState("");
   const [refreshingLinks, setRefreshingLinks] = useState(false);
   const [affiliateLinkData, setAffiliateLinkData] = useState<{
     affiliateId: number;
@@ -139,18 +158,22 @@ export default function AffiliateLinkReport({
     () => periodBounds(period, from, to),
     [period, from, to],
   );
+  const currentQuery = searchParams.toString();
   useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(currentQuery);
     if (period) params.set("period", period);
     else params.delete("period");
     if (from) params.set("from", from);
     else params.delete("from");
     if (to) params.set("to", to);
     else params.delete("to");
-    router.replace(`/links-campanhas/relatorios/link?${params.toString()}`, {
+    const nextQuery = params.toString();
+    if (nextQuery === currentQuery) return;
+
+    router.replace(`/links-campanhas/relatorios/link?${nextQuery}`, {
       scroll: false,
     });
-  }, [from, period, router, searchParams, to]);
+  }, [currentQuery, from, period, router, to]);
   useEffect(() => {
     if (!calendarOpen) return;
     const closeOnOutsideClick = (event: MouseEvent) => {
@@ -310,6 +333,108 @@ export default function AffiliateLinkReport({
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
+    }
+  }
+
+  async function copyLink(row: RankedLink) {
+    const url = row.link.promoLink || row.link.whatsappLink;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLinkId(row.link.id);
+      window.setTimeout(() => setCopiedLinkId((current) => current === row.link.id ? null : current), 1800);
+      setLinkActionFeedback("Link copiado.");
+    } catch {
+      setLinkActionFeedback("Não foi possível copiar o link neste navegador.");
+    }
+  }
+
+  function openEditLink(row: RankedLink) {
+    const config = whatsappLinkConfigs.find((item) => item.link.id === row.link.id && item.name === row.link.name)
+      || whatsappLinkConfigs.find((item) => item.link.id === row.link.id);
+    setEditingRow(row);
+    setEditName(row.link.name || row.link.shortCode);
+    setEditUrl(row.link.originalUrl || "");
+    setEditMessage(config?.originalMessage || config?.finalMessage || parseWhatsAppDestination(row.link).message);
+    setEditError("");
+  }
+
+  async function reloadAffiliateLinkData() {
+    if (!activeAffiliateId) return;
+    const [stats, configs] = await Promise.all([
+      buscarEstatisticasAfiliado(activeAffiliateId),
+      listarLinksWhatsApp(),
+    ]);
+    setAffiliateLinkData({ affiliateId: activeAffiliateId, stats, whatsappConfigs: configs });
+    onRefresh();
+  }
+
+  async function saveEditedLink() {
+    if (!editingRow) return;
+    const name = editName.trim();
+    if (!name) {
+      setEditError("Informe o nome do link.");
+      return;
+    }
+    const config = whatsappLinkConfigs.find((item) => item.link.id === editingRow.link.id && item.name === editingRow.link.name)
+      || whatsappLinkConfigs.find((item) => item.link.id === editingRow.link.id);
+    const isWhatsAppLink = editingRow.link.linkType === "whatsapp" || Boolean(config);
+    if (isWhatsAppLink && !config) {
+      setEditError("A configuração deste link do WhatsApp não foi encontrada.");
+      return;
+    }
+    if (!isWhatsAppLink && !editUrl.trim()) {
+      setEditError("Informe o endereço de destino.");
+      return;
+    }
+    setSavingLink(true);
+    setEditError("");
+    try {
+      if (isWhatsAppLink && config) {
+        await editarLinkWhatsApp(config.id, {
+          name,
+          message: editMessage,
+          affiliateId: config.affiliateId,
+          campaignId: config.campaignId,
+          affiliateCodeId: config.affiliateCodeId,
+          whatsappNumber: config.whatsappNumber,
+          appendAffiliateCode: config.appendAffiliateCode,
+          identificationTemplate: config.identificationTemplate,
+        });
+      } else {
+        await editarLink(editingRow.link.id, { name, url: editUrl.trim() });
+      }
+      setEditingRow(null);
+      setLinkActionFeedback("Alterações salvas.");
+      await reloadAffiliateLinkData();
+    } catch (error) {
+      setEditError(getApiErrorMessage(error, "Não foi possível salvar as alterações do link."));
+    } finally {
+      setSavingLink(false);
+    }
+  }
+
+  async function deleteLink(row: RankedLink) {
+    const confirmed = window.confirm(`Apagar o link “${row.link.name || row.link.shortCode}”? Os dados de cliques e conversões associados também serão removidos.`);
+    if (!confirmed) return;
+    setBusyLinkId(row.link.id);
+    setLinkActionFeedback("");
+    try {
+      const configs = whatsappLinkConfigs.filter((item) => item.link.id === row.link.id);
+      for (const config of configs) await apagarLinkWhatsApp(config.id);
+      await apagarLink(row.link.id);
+      if (selectedLinkId === row.link.id) {
+        setSelectedLinkId(null);
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("linkId");
+        router.replace(`/links-campanhas/relatorios/link?${params.toString()}`, { scroll: false });
+      }
+      setLinkActionFeedback("Link apagado.");
+      await reloadAffiliateLinkData();
+    } catch (error) {
+      setLinkActionFeedback(getApiErrorMessage(error, "Não foi possível apagar o link."));
+    } finally {
+      setBusyLinkId(null);
     }
   }
 
@@ -486,6 +611,11 @@ export default function AffiliateLinkReport({
             <LinkDestinationPreview
               link={selected.link}
               whatsappConfig={whatsappLinkConfigs.find((item) => item.link.id === selected.link.id)}
+              copied={copiedLinkId === selected.link.id}
+              busy={busyLinkId === selected.link.id}
+              onCopy={() => void copyLink(selected)}
+              onEdit={() => openEditLink(selected)}
+              onDelete={() => void deleteLink(selected)}
             />
           ) : (
             <div className={styles.affiliateLinksPreviewSpacer} aria-hidden="true" />
@@ -510,8 +640,35 @@ export default function AffiliateLinkReport({
               rows={affiliateLinks}
               selectedLinkId={selected.link.id || null}
               onSelect={selectRow}
+              copiedLinkId={copiedLinkId}
+              busyLinkId={busyLinkId}
+              onCopy={(row) => void copyLink(row)}
+              onEdit={openEditLink}
+              onDelete={(row) => void deleteLink(row)}
             />
+            <p className={styles.linkActionStatus} role="status" aria-live="polite">{linkActionFeedback}</p>
           </ReportSection>
+        </div>
+      )}
+      {editingRow && (
+        <div className={styles.linkEditorBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !savingLink) setEditingRow(null); }}>
+          <section className={styles.linkEditorDialog} role="dialog" aria-modal="true" aria-labelledby="affiliate-link-editor-title">
+            <header>
+              <h2 id="affiliate-link-editor-title">Editar link</h2>
+              <button type="button" aria-label="Fechar edição" onClick={() => setEditingRow(null)} disabled={savingLink}>×</button>
+            </header>
+            <label>Nome do link<input value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={120} autoFocus /></label>
+            {editingRow.link.linkType === "whatsapp" || whatsappLinkConfigs.some((item) => item.link.id === editingRow.link.id) ? (
+              <label>Mensagem do WhatsApp<textarea value={editMessage} onChange={(event) => setEditMessage(event.target.value)} maxLength={1000} rows={6} /></label>
+            ) : (
+              <label>Endereço de destino<input type="url" value={editUrl} onChange={(event) => setEditUrl(event.target.value)} /></label>
+            )}
+            {editError && <p className={styles.linkEditorError} role="alert">{editError}</p>}
+            <footer>
+              <button type="button" onClick={() => setEditingRow(null)} disabled={savingLink}>Cancelar</button>
+              <button type="button" onClick={() => void saveEditedLink()} disabled={savingLink}>{savingLink ? "Salvando…" : "Salvar alterações"}</button>
+            </footer>
+          </section>
         </div>
       )}
     </div>
@@ -799,11 +956,21 @@ function buildAffiliateStatsRows(
 function LinkDestinationPreview({
   link,
   whatsappConfig,
+  copied,
+  busy,
+  onCopy,
+  onEdit,
+  onDelete,
 }: {
   link: CampaignLink;
   whatsappConfig?: WhatsAppLinkItem;
+  copied: boolean;
+  busy: boolean;
+  onCopy: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
 }) {
-  const isWhatsApp = link.linkType === "whatsapp";
+  const isWhatsApp = link.linkType === "whatsapp" || Boolean(whatsappConfig);
   const whatsappDetails = isWhatsApp ? parseWhatsAppDestination(link, whatsappConfig) : null;
   let destinationUrl = "";
   try {
@@ -826,11 +993,16 @@ function LinkDestinationPreview({
           <span>Prévia do destino</span>
           <h2>{link.name || link.shortCode}</h2>
         </div>
-        {destinationUrl && (
-          <a href={destinationUrl} target="_blank" rel="noreferrer" aria-label="Abrir destino em nova aba" title="Abrir destino em nova aba">
-            <FiExternalLink aria-hidden="true" />
-          </a>
-        )}
+        <div className={styles.linkPreviewActions}>
+          <button type="button" onClick={onCopy} disabled={!link.promoLink && !link.whatsappLink} aria-label={copied ? "Link copiado" : "Copiar link"} title={copied ? "Link copiado" : "Copiar link"}><FiCopy aria-hidden="true" /></button>
+          <button type="button" onClick={onEdit} aria-label="Editar link" title="Editar link"><FiEdit2 aria-hidden="true" /></button>
+          <button type="button" onClick={onDelete} disabled={busy} aria-label="Apagar link" title="Apagar link"><FiTrash2 aria-hidden="true" /></button>
+          {destinationUrl && (
+            <a href={destinationUrl} target="_blank" rel="noreferrer" aria-label="Abrir destino em nova aba" title="Abrir destino em nova aba">
+              <FiExternalLink aria-hidden="true" />
+            </a>
+          )}
+        </div>
       </header>
       {isWhatsApp ? (
         <>
@@ -1199,10 +1371,20 @@ function AffiliateLinksTable({
   rows,
   selectedLinkId,
   onSelect,
+  copiedLinkId,
+  busyLinkId,
+  onCopy,
+  onEdit,
+  onDelete,
 }: {
   rows: RankedLink[];
   selectedLinkId: number | null;
   onSelect: (row: RankedLink) => void;
+  copiedLinkId: number | null;
+  busyLinkId: number | null;
+  onCopy: (row: RankedLink) => void;
+  onEdit: (row: RankedLink) => void;
+  onDelete: (row: RankedLink) => void;
 }) {
   return (
     <div className={styles.tableWrap}>
@@ -1217,6 +1399,7 @@ function AffiliateLinksTable({
             <th>Cliques</th>
             <th>Atendimentos</th>
             <th>Conversões</th>
+            <th>Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -1229,7 +1412,7 @@ function AffiliateLinksTable({
               onClick={() => onSelect(item)}
               tabIndex={0}
               onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") onSelect(item);
+                if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) onSelect(item);
               }}
             >
               <td>
@@ -1247,6 +1430,13 @@ function AffiliateLinksTable({
               <td>{item.clicks}</td>
               <td>{item.attendances}</td>
               <td>{item.conversions}</td>
+              <td>
+                <div className={styles.linkRowActions} onClick={(event) => event.stopPropagation()}>
+                  <button type="button" className={styles.linkRowActionButton} onClick={() => onCopy(item)} disabled={!item.link.promoLink && !item.link.whatsappLink} aria-label={copiedLinkId === item.link.id ? "Link copiado" : "Copiar link"} title={copiedLinkId === item.link.id ? "Link copiado" : "Copiar link"}><FiCopy aria-hidden="true" /></button>
+                  <button type="button" className={styles.linkRowActionButton} onClick={() => onEdit(item)} aria-label="Editar link" title="Editar link"><FiEdit2 aria-hidden="true" /></button>
+                  <button type="button" className={`${styles.linkRowActionButton} ${styles.linkRowActionDelete}`} onClick={() => onDelete(item)} disabled={busyLinkId === item.link.id} aria-label="Apagar link" title="Apagar link"><FiTrash2 aria-hidden="true" /></button>
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>

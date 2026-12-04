@@ -34,8 +34,10 @@ import {
   FiStar,
   FiTrash2,
   FiUser,
+  FiUsers,
   FiX,
 } from "react-icons/fi";
+import Link from "next/link";
 import {
   apagarCrmDeal,
   apagarCrmStage,
@@ -3900,6 +3902,15 @@ export default function Crm() {
         </div>
 
         <div className={styles.actions}>
+          <Link
+            id="crm-contacts-button"
+            href="/contatos"
+            className={styles.iconButton}
+            title="Contatos"
+            aria-label="Contatos"
+          >
+            <FiUsers aria-hidden="true" />
+          </Link>
           <div className={styles.popoverWrap}>
             <button
               type="button"

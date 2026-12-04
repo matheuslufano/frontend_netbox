@@ -40,11 +40,19 @@
 }
 
 .affiliateEditorWorkspace :global(.configuracoes-module__EEhQ2G__profileSearchHeader) {
-  width: min(100%, 880px);
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
   padding-bottom: 18px;
   border-bottom: 1px solid #e2e8f0;
 }
+
+.affiliateSearchHeading { display: flex; min-width: 0; align-items: center; gap: 14px; }
+.affiliateSearchBackButton { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border: 1px solid #d6e1ef; border-radius: 12px; background: #fff; color: #24466f; cursor: pointer; transition: border-color .18s ease, color .18s ease, background .18s ease, transform .18s ease; }
+.affiliateSearchBackButton:hover { transform: translateX(-2px); border-color: #ff5336; background: #fff4ef; color: #e84310; }
+.affiliateSearchBackButton:focus-visible { outline: 3px solid rgba(255, 83, 54, .24); outline-offset: 2px; }
+:global(html[data-theme="dark"]) .affiliateSearchBackButton { border-color: #334155; background: #1e293b; color: #e2e8f0; }
+.affiliateSearchHeading > div { min-width: 0; }
+.affiliateEditorWorkspace :global(.configuracoes-module__EEhQ2G__profileEditSearch) { width: 100%; }
 
 .affiliateEditForm {
   width: min(100%, 880px);
@@ -87,12 +95,36 @@
   width: 100%;
 }
 
+.affiliateEditShell {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - 60px);
+  margin: 0;
+  padding: clamp(18px, 2.8vw, 40px);
+}
+
+.glassShell.affiliateEditShell { width: 100%; max-width: none; margin: 0; }
+
 .affiliateNewLayout {
   grid-template-columns: minmax(0, 760px);
   justify-content: center;
 }
 
 .hiddenEditSource { display: none; }
+
+.affiliateHomeShell {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - 60px);
+  margin: 0;
+  padding: clamp(16px, 2.5vw, 36px);
+}
+
+.glassShell.affiliateHomeShell {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
 
 .photoField {
   display: grid;
@@ -138,7 +170,20 @@
   align-content: center;
 }
 
-.affiliateStartText { margin: 0 0 18px; color: #64748b; }
+.affiliateHomeShell .affiliateStartWorkspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.18fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px clamp(20px, 3vw, 44px);
+  min-height: calc(100dvh - 132px);
+  padding: clamp(20px, 3vw, 44px);
+  align-content: stretch;
+}
+
+.affiliateHomeHeading { grid-column: 1; grid-row: 1; }
+
+.affiliateHomeShell .affiliateStartText { grid-column: 1; grid-row: 2; margin: 0; color: #64748b; }
 
 .newAffiliateHeader {
   max-width: 720px;
@@ -175,13 +220,19 @@
 .affiliateStartOptions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
+
+.affiliateHomeShell .affiliateStartOptions { grid-column: 1; grid-row: 3; align-self: start; }
 
 .affiliateStartOptions a {
   display: grid;
-  gap: 4px;
-  padding: 20px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 2px 9px;
+  min-height: 68px;
+  padding: 10px 12px;
   border: 1px solid #dbe5f1;
   border-radius: 14px;
   background: #fff;
@@ -191,18 +242,24 @@
 }
 
 .affiliateStartOptions a:hover { border-color: #60a5fa; box-shadow: 0 12px 26px rgba(37, 99, 235, .12); transform: translateY(-2px); }
-.affiliateStartOptions span { font-size: 13px; color: #64748b; }
-.affiliateStartOptions strong { color: #2563eb; font-size: 28px; }
-.affiliateStartOptions small { color: #0f172a; font-weight: 700; }
+.affiliateStartOptions span { grid-column: 2; grid-row: 1; font-size: 11px; color: #64748b; }
+.affiliateStartOptions strong { grid-column: 1; grid-row: 1 / span 2; color: #2563eb; font-size: 22px; line-height: 1; }
+.affiliateStartOptions small { grid-column: 2; grid-row: 2; color: #0f172a; font-size: 12px; font-weight: 700; }
 
 .monthlyRanking {
-  width: min(100%, 700px);
-  margin: 20px auto 0;
-  padding: 20px;
+  display: grid;
+  align-content: center;
+  width: 100%;
+  max-width: none;
+  min-height: 100%;
+  margin: 0;
+  padding: clamp(18px, 2.5vw, 32px);
   border: 1px solid #e0e7ff;
   border-radius: 20px;
   background: linear-gradient(135deg, #fafbff, #f4f7ff);
 }
+
+.affiliateHomeShell .monthlyRanking { grid-column: 2; grid-row: 1 / span 3; }
 
 .monthlyRanking header { text-align: center; }
 .monthlyRanking header span { color: #f59e0b; font-size: 11px; font-weight: 900; letter-spacing: .1em; }
@@ -311,7 +368,7 @@
 
 .affiliateShortcutGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 14px;
   max-height: min(58vh, 560px);
   overflow-y: auto;
@@ -364,7 +421,14 @@
 @media (max-width: 980px) {
   .affiliatePageLayout { grid-template-columns: 1fr; }
   .affiliateEditorWorkspace { position: static; }
-  .affiliateStartOptions { grid-template-columns: 1fr; }
+  .affiliateEditShell { min-height: auto; }
+  .affiliateHomeShell { min-height: auto; }
+  .affiliateHomeShell .affiliateStartWorkspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; min-height: auto; }
+  .affiliateHomeHeading,
+  .affiliateHomeShell .affiliateStartText,
+  .affiliateHomeShell .affiliateStartOptions,
+  .affiliateHomeShell .monthlyRanking { grid-column: 1; grid-row: auto; }
+  .affiliateHomeShell .monthlyRanking { min-height: 360px; }
   .affiliateShortcutGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 

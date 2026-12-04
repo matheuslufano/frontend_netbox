@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BsClipboardDataFill } from "react-icons/bs";
-import { FiLink, FiShare2, FiUser, FiUsers } from "react-icons/fi";
+import { FiLink, FiShare2, FiUser } from "react-icons/fi";
 import { FaGear } from "react-icons/fa6";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { MdContactPhone, MdSpaceDashboard } from "react-icons/md";
@@ -228,18 +228,6 @@ export default function Sidebar() {
             <Link aria-current={pathname === "/crm" ? "page" : undefined} href="/crm" className={styles.menuItem} aria-label="CRM">
               <MdContactPhone className={styles.icon} />
               <span className={styles.itemLabel}>CRM</span>
-            </Link>
-          </li>
-
-          <li className={styles.button}>
-            <Link
-              href="/contatos"
-              className={`${styles.menuItem} ${pathname === "/contatos" ? styles.menuItemActive : ""}`}
-              aria-label="Contatos"
-              aria-current={pathname === "/contatos" ? "page" : undefined}
-            >
-              <FiUsers className={styles.icon} />
-              <span className={styles.itemLabel}>Contatos</span>
             </Link>
           </li>
 

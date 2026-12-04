@@ -1,4 +1,4 @@
-.page {
+﻿.page {
   padding: 24px;
 }
 
@@ -1064,7 +1064,7 @@
   max-height: min(58vh, 460px);
   gap: 8px;
   /*
-aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas para a base de ruas para a história era bem assim o modereiro seguro informado a tristez e a ideia que mim se parece para o seu ensino falou fazer uma pesquisa para seguir a rodinha existiu no ser tipo de vídeo para se desaparecer ela tá numa receita as áreas que desainda era voltada para a cima que a esquina tem a flor de poste a igreja do caçador fechado de acordo de três marido a sol da vida existe muitos serviços em certo julho paulista mercado era de carinho fácil da conforme se ganha pior que tem tido várias peleiras com inspiração que ele não morreu que dentro se mexeu se mexer caraca não tinha muita marida é a feira coberto era bonito é que a noite está aberto a essa loja que é central tá aberto até hoje que tá aberta acho que sou eu tô para isso também tá aberto né hoje essa daqui também essa loja de bíblia que gosta pra hoje o techor ou no lição e dez data aberta é o sobricar isso não sabia que aquela que eu falei a no pino que é a virada não achei que era antigo mental não é nada só que me ainda será galera chegar no artigo na tarefa vinte e sete a bem mais verde era bem marcado bastante é a vítima onde é subido pela servida de sábado ser empagado se a realização que nós temos de e ele está subindo que uma anexidade só no meio responde é uma resposta o galo que dole de sexto caminho de resposta do que desde o que pode destruir mas a gente não tinha ressáprio a informação seja a receber os grupos que são recebendo cada e quarenta e meta e disse quanto e se recebe responder isso no presídio
+aqui dos ajustes ainda se laboratÃ³rios entÃ£o a peÃ§a de pesquisas pesquisas para a base de ruas para a histÃ³ria era bem assim o modereiro seguro informado a tristez e a ideia que mim se parece para o seu ensino falou fazer uma pesquisa para seguir a rodinha existiu no ser tipo de vÃ­deo para se desaparecer ela tÃ¡ numa receita as Ã¡reas que desainda era voltada para a cima que a esquina tem a flor de poste a igreja do caÃ§ador fechado de acordo de trÃªs marido a sol da vida existe muitos serviÃ§os em certo julho paulista mercado era de carinho fÃ¡cil da conforme se ganha pior que tem tido vÃ¡rias peleiras com inspiraÃ§Ã£o que ele nÃ£o morreu que dentro se mexeu se mexer caraca nÃ£o tinha muita marida Ã© a feira coberto era bonito Ã© que a noite estÃ¡ aberto a essa loja que Ã© central tÃ¡ aberto atÃ© hoje que tÃ¡ aberta acho que sou eu tÃ´ para isso tambÃ©m tÃ¡ aberto nÃ© hoje essa daqui tambÃ©m essa loja de bÃ­blia que gosta pra hoje o techor ou no liÃ§Ã£o e dez data aberta Ã© o sobricar isso nÃ£o sabia que aquela que eu falei a no pino que Ã© a virada nÃ£o achei que era antigo mental nÃ£o Ã© nada sÃ³ que me ainda serÃ¡ galera chegar no artigo na tarefa vinte e sete a bem mais verde era bem marcado bastante Ã© a vÃ­tima onde Ã© subido pela servida de sÃ¡bado ser empagado se a realizaÃ§Ã£o que nÃ³s temos de e ele estÃ¡ subindo que uma anexidade sÃ³ no meio responde Ã© uma resposta o galo que dole de sexto caminho de resposta do que desde o que pode destruir mas a gente nÃ£o tinha ressÃ¡prio a informaÃ§Ã£o seja a receber os grupos que sÃ£o recebendo cada e quarenta e meta e disse quanto e se recebe responder isso no presÃ­dio
 */
   padding: 2px;
   scrollbar-width: thin;
@@ -2308,7 +2308,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   font-weight: 800;
 }
 /* =========================
-   SEÇÕES
+   SEÃ‡Ã•ES
 ========================= */
 
 .sectionHeader {
@@ -2439,7 +2439,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
 }
 
 /* =========================
-   BOTÕES
+   BOTÃ•ES
 ========================= */
 
 .refreshButton,
@@ -2844,6 +2844,8 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   font-size: 12px;
 }
 .clickPerformanceSection {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
   margin: 0 !important;
@@ -2905,13 +2907,14 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
 }
 .clickChartArea {
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: 38px minmax(0, 1fr);
   gap: 7px;
-  height: 126px;
+  min-height: 150px;
 }
 .clickChartYAxis {
   position: relative;
-  height: 96px;
+  height: calc(100% - 24px);
   color: #64748b;
   font-size: 9px;
   line-height: 1;
@@ -2925,14 +2928,16 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
 }
 .clickChartLineWrap {
   position: relative;
-  height: 126px;
-  padding-bottom: 23px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding-bottom: 24px;
   border-bottom: 1px solid #dbe3ef;
 }
 .clickChartLine {
   display: block;
   width: 100%;
-  height: 96px;
+  height: 100%;
   overflow: visible;
 }
 .clickChartLine line {
@@ -2956,7 +2961,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   top: 0;
   right: 0;
   left: 0;
-  height: 96px;
+  height: calc(100% - 24px);
   pointer-events: none;
 }
 .clickChartDot {
@@ -3288,6 +3293,14 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   height: 14px;
 }
 
+.showcaseLinkCarousel {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+
 .showcaseLinkList {
   display: flex;
   align-items: stretch;
@@ -3303,6 +3316,40 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   scrollbar-color: #cbd5e1 transparent;
   scrollbar-width: thin;
 }
+
+.showcaseLinkScrollButton {
+  position: absolute;
+  top: 50%;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .96);
+  color: #334155;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .18);
+  cursor: pointer;
+  pointer-events: auto;
+  transform: translateY(-50%);
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.showcaseLinkScrollButton:hover {
+  background: #fff;
+  color: #e94712;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .24);
+}
+
+.showcaseLinkScrollButton:focus-visible {
+  outline: 3px solid rgba(36, 84, 214, .4);
+  outline-offset: 2px;
+}
+
+.showcaseLinkScrollButton svg { width: 19px; height: 19px; }
+.showcaseLinkScrollButtonLeft { left: 2px; }
+.showcaseLinkScrollButtonRight { right: 8px; }
 
 .showcaseLinkList:focus-visible {
   outline: 3px solid rgba(36, 84, 214, 0.35);
@@ -3326,8 +3373,9 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   padding: 10px;
   background: #fff;
   box-shadow: none;
-  overflow: hidden;
+  overflow: visible;
   scroll-snap-align: start;
+  cursor: pointer;
   transition:
     border-color 0.2s ease,
     background 0.2s ease,
@@ -3343,6 +3391,20 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
 
 .showcaseLinkCardConverted::before {
   content: none;
+}
+
+.showcaseLinkCardWhatsapp { border-color: #b9e8c6; background: #f2fff5; }
+.showcaseLinkCardCampaign { border-color: #f1c6a7; background: #fff7f0; }
+.showcaseLinkCardOfficial { border-color: #bfd5f2; background: #f3f8ff; }
+.showcaseLinkCardIndividual { border-color: #d8d0f5; background: #f8f6ff; }
+.showcaseLinkCard:focus-visible { outline: 3px solid rgba(36, 84, 214, .48); outline-offset: 2px; }
+.showcaseLinkCardSelected.showcaseLinkCardWhatsapp,
+.showcaseLinkCardSelected.showcaseLinkCardCampaign,
+.showcaseLinkCardSelected.showcaseLinkCardOfficial,
+.showcaseLinkCardSelected.showcaseLinkCardIndividual { border-color: #2454d6; }
+.showcaseLinkCard:hover {
+  border-color: #f97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, .28), 0 0 18px rgba(249, 115, 22, .38);
 }
 
 .showcaseLinkPreview {
@@ -3362,21 +3424,161 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   font-weight: 800;
 }
 
+.showcaseLinkCardWhatsapp .showcaseLinkPreview,
+.showcaseLinkCardCampaign .showcaseLinkPreview { display: block; aspect-ratio: 16 / 10; gap: 0; }
+.showcaseLinkCardWhatsapp:hover,
+.showcaseLinkCardWhatsapp:focus-visible { z-index: 20; }
+
+.showcaseWhatsappHoverDialog {
+  position: fixed;
+  z-index: 1200;
+  display: grid;
+  grid-template-rows: 62px auto;
+  width: min(380px, calc(100vw - 24px));
+  min-height: 218px;
+  overflow: visible;
+  border: 1px solid #cbd5d1;
+  border-radius: 15px;
+  background: #eeeae2;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, .28);
+  color: #172b22;
+  pointer-events: none;
+  transform: translateY(-100%);
+  animation: showcaseWhatsappDialogEnter .16s ease-out both;
+}
+
+.showcaseWhatsappHoverDialog::after {
+  position: absolute;
+  bottom: -12px;
+  left: calc(50% - 12px);
+  width: 0;
+  height: 0;
+  border-top: 12px solid #eeeae2;
+  border-right: 12px solid transparent;
+  border-left: 12px solid transparent;
+  content: "";
+  filter: drop-shadow(0 2px 1px rgba(15, 23, 42, .18));
+}
+
+.showcaseWhatsappHoverDialogBelow {
+  transform: none;
+}
+
+.showcaseWhatsappHoverDialogBelow::after {
+  top: -12px;
+  bottom: auto;
+  border-top: 0;
+  border-bottom: 12px solid #eeeae2;
+}
+
+.showcaseWhatsappHoverDialogLeft,
+.showcaseWhatsappHoverDialogRight { transform: none; }
+
+.showcaseWhatsappHoverDialogLeft::after {
+  top: calc(50% - 12px);
+  right: -12px;
+  bottom: auto;
+  left: auto;
+  border: 12px solid transparent;
+  border-right: 0;
+  border-left: 12px solid #eeeae2;
+}
+
+.showcaseWhatsappHoverDialogRight::after {
+  top: calc(50% - 12px);
+  right: auto;
+  bottom: auto;
+  left: -12px;
+  border: 12px solid transparent;
+  border-right: 12px solid #eeeae2;
+  border-left: 0;
+}
+
+.showcaseWhatsappHoverDialogHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 14px 14px 0 0;
+  background: #075e54;
+  color: #fff;
+}
+
+.showcaseWhatsappHoverDialogHeader > img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.showcaseWhatsappHoverDialogHeader > div { display: grid; gap: 2px; }
+.showcaseWhatsappHoverDialogHeader strong { font-size: 14px; line-height: 1.1; }
+.showcaseWhatsappHoverDialogHeader span { color: #d8f5ed; font-size: 10px; }
+
+.showcaseWhatsappHoverDialogConversation {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  min-height: 140px;
+  padding: 12px;
+  border-radius: 0 0 14px 14px;
+  background-color: #eeeae2;
+  background-image: url("/whatsapp-chat-background.jpg");
+  background-position: center;
+  background-size: cover;
+}
+
+.showcaseWhatsappHoverDialogMessage {
+  display: grid;
+  gap: 8px;
+  max-width: 92%;
+  overflow: visible;
+  padding: 10px 12px 7px;
+  border: 1px solid rgba(14, 63, 37, .08);
+  border-radius: 11px 11px 2px 11px;
+  background: #d9fdd3;
+  box-shadow: 0 2px 5px rgba(20, 49, 31, .14);
+}
+
+.showcaseWhatsappHoverDialogMessage p {
+  margin: 0;
+  color: #172b22;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.showcaseWhatsappHoverDialogMessage small {
+  justify-self: end;
+  color: #82928a;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.showcaseWhatsappHoverDialogMessage small span { color: #31a58b; font-weight: 900; letter-spacing: -2px; }
+
+@keyframes showcaseWhatsappDialogEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .showcaseWhatsappPreview {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  box-sizing: border-box;
   overflow: hidden;
-  border: 1px solid #d7e5dd;
-  border-radius: 9px;
+  border: 0;
+  border-radius: inherit;
   background: #f0f2f5;
   color: #1f2c34;
   font-size: 9px;
 }
-
-.showcaseLinkCardWhatsapp .showcaseLinkPreview,
-.showcaseLinkCardCampaign .showcaseLinkPreview { aspect-ratio: 16 / 10; }
 
 .showcaseWhatsappPreviewHeader {
   display: flex;
@@ -3477,13 +3679,16 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
 .showcaseWhatsappPreviewFooter > strong { flex: 0 0 auto; color: #3b6251; font-size: 8px; }
 
 .showcaseCampaignPreview {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  box-sizing: border-box;
   overflow: hidden;
-  border: 1px solid #f2c5a4;
-  border-radius: 9px;
+  border: 0;
+  border-radius: inherit;
   background: linear-gradient(145deg, #fff7f0, #fff 72%);
   color: #17243f;
 }
@@ -3571,6 +3776,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   background: #e0e7ff;
   color: #4338ca;
 }
+.showcaseLinkTypeOfficial { background: #dbeafe; color: #1d4ed8; }
 .showcaseLinkTypeIndividual {
   background: #fff1eb;
   color: #ea580c;
@@ -3711,6 +3917,8 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   font-weight: 800;
 }
 
+.showcaseMetrics strong.showcaseClickCount { color: #c2410c; font-size: 12px; font-weight: 950; }
+
 .showcaseLinkActions {
   display: flex;
   gap: 7px;
@@ -3762,6 +3970,152 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   color: #b91c1c;
 }
 
+.showcaseLinkActions .showcaseLinkEditButton {
+  width: 32px;
+  flex: 0 0 32px;
+  color: #2454d6;
+}
+
+.showcaseLinkEditBackdrop {
+  position: fixed;
+  z-index: 100000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, .58);
+  backdrop-filter: blur(4px);
+}
+
+.showcaseLinkEditModal {
+  display: grid;
+  gap: 18px;
+  width: min(520px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid #dbe3ef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .3);
+}
+
+.showcaseLinkEditHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.showcaseLinkEditHeader span {
+  color: #e94712;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+
+.showcaseLinkEditHeader h2 {
+  margin: 4px 0 0;
+  color: #14213d;
+  font-size: 20px;
+}
+
+.showcaseLinkEditHeader > button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #dbe3ef;
+  border-radius: 50%;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.showcaseLinkEditField {
+  display: grid;
+  gap: 7px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.showcaseLinkEditField input,
+.showcaseLinkEditField textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 500;
+}
+
+.showcaseLinkEditField input:focus-visible,
+.showcaseLinkEditField textarea:focus-visible {
+  border-color: #2454d6;
+  outline: 3px solid rgba(36, 84, 214, .16);
+}
+
+.showcaseLinkEditField textarea {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.showcaseLinkEditField small {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.showcaseLinkEditState,
+.showcaseLinkEditError {
+  margin: 0;
+  border-radius: 9px;
+  padding: 11px 12px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.showcaseLinkEditError { background: #fef2f2; color: #b91c1c; }
+
+.showcaseLinkEditActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.showcaseLinkEditActions button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.showcaseLinkEditActions button:last-child {
+  border-color: #e94712;
+  background: #e94712;
+  color: #fff;
+}
+
+.showcaseLinkEditActions button:disabled { opacity: .55; cursor: not-allowed; }
+.showcaseLinkEditActions svg { width: 15px; height: 15px; }
+
 .affiliateHeader {
   display: flex;
   justify-content: space-between;
@@ -3783,7 +4137,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
 }
 
 /* =========================
-   MÉTRICAS
+   MÃ‰TRICAS
 ========================= */
 
 .affiliateCardCompact {
@@ -4791,7 +5145,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
 }
 
 /* =========================================================
-   AJUSTE FINAL - RELATÓRIOS / CONVERSÕES PROFISSIONAL
+   AJUSTE FINAL - RELATÃ“RIOS / CONVERSÃ•ES PROFISSIONAL
    Implementado para deixar a tela mais limpa e o filtro
    de afiliado como lista suspensa abaixo do componente.
 ========================================================= */
@@ -5068,7 +5422,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   font-size: 12px;
 }
 
-/* Filtro de afiliado como dropdown abaixo do botão */
+/* Filtro de afiliado como dropdown abaixo do botÃ£o */
 .affiliateFilterPicker {
   position: relative;
   z-index: 30;
@@ -6440,7 +6794,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   color: var(--nb-text-primary);
 }
 
-/* Central de conversões: hierarquia visual e jornadas mais fáceis de ler. */
+/* Central de conversÃµes: hierarquia visual e jornadas mais fÃ¡ceis de ler. */
 .minimalFlowPage {
   min-height: 100%;
   padding: clamp(18px, 3vw, 34px);
@@ -6776,7 +7130,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   background: #354238;
 }
 
-/* Correção de contraste: o ícone de link concluído não pode ficar branco. */
+/* CorreÃ§Ã£o de contraste: o Ã­cone de link concluÃ­do nÃ£o pode ficar branco. */
 .objectiveStageIconDone {
   color: #15803d;
 }
@@ -6785,7 +7139,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   stroke-width: 2.35;
 }
 
-/* Impede que a grade compacte os cartões quando há muitas conversões. */
+/* Impede que a grade compacte os cartÃµes quando hÃ¡ muitas conversÃµes. */
 .conversionObjectiveList {
   grid-auto-rows: minmax(112px, max-content);
   align-content: start;
@@ -6795,7 +7149,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   min-height: 112px;
 }
 
-/* Paleta neutra para o resumo de conversões. */
+/* Paleta neutra para o resumo de conversÃµes. */
 .conversionReportMain {
   padding: 16px;
   border: 1px solid #e2e8f0;
@@ -6922,7 +7276,7 @@ aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas pa
   color: var(--nb-text-secondary);
 }
 
-/* Reflexos e transparência sem alterar o posicionamento dos descendentes. */
+/* Reflexos e transparÃªncia sem alterar o posicionamento dos descendentes. */
 :global(html[data-theme="dark"]) .card,
 :global(html[data-theme="dark"]) .affiliateDetailsSurface,
 :global(html[data-theme="dark"]) .affiliateCard,

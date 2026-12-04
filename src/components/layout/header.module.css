@@ -1,4 +1,5 @@
 .header {
+  --header-flow-space: 82px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -310,6 +311,7 @@
 }
 
 .compactHeader {
+  --header-flow-space: 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -433,6 +435,7 @@
 
 @media (max-width: 920px) {
   .header {
+    --header-flow-space: 70px;
     align-items: center;
     flex-wrap: wrap;
   }
@@ -449,6 +452,7 @@
   }
 
   .compactHeader {
+    --header-flow-space: 52px;
     min-height: 44px;
     margin: 8px 10px 0;
     padding: 0 10px;
@@ -487,7 +491,7 @@
   }
 }
 
-/* Sticky chrome keeps its place in the layout so content is never covered. */
+/* Keep the header space only while the header is visible. */
 :global(html[data-theme="dark"]) .header,
 :global(html[data-theme="dark"]) .compactHeader {
   --header-glass-background: #1b1926;
@@ -504,8 +508,8 @@
   -webkit-backdrop-filter: var(--header-glass-filter);
   backdrop-filter: var(--header-glass-filter);
 }
-:global(html[data-theme="dark"]) .header { gap: 16px; padding: 16px 20px; }
-:global(html[data-theme="dark"]) .compactHeader { min-height: 58px; padding: 8px 14px; }
+:global(html[data-theme="dark"]) .header { --header-flow-space: 86px; gap: 16px; padding: 16px 20px; }
+:global(html[data-theme="dark"]) .compactHeader { --header-flow-space: 68px; min-height: 58px; padding: 8px 14px; }
 :global(html[data-theme="dark"]) .headerBackButton,
 :global(html[data-theme="dark"]) .calendarButton,
 :global(html[data-theme="dark"]) .themeToggle {
@@ -527,11 +531,11 @@
 :global(html[data-theme="dark"]) .brandBlock strong { font-weight: 700; letter-spacing: -.025em; }
 :global(html[data-theme="dark"]) .eyebrow { font-size: 10px; letter-spacing: .12em; font-weight: 600; }
 @media (max-width: 560px) {
-  :global(html[data-theme="dark"]) .header { padding: 14px; }
+  :global(html[data-theme="dark"]) .header { --header-flow-space: 76px; padding: 14px; }
   :global(html[data-theme="dark"]) .headerTools { flex-direction: row; flex-wrap: wrap; width: 100%; gap: 8px; }
   :global(html[data-theme="dark"]) .versionPill,
   :global(html[data-theme="dark"]) .healthPanel { width: auto; flex: 1; }
-  :global(html[data-theme="dark"]) .compactHeader { min-height: 48px; padding: 6px 10px; }
+  :global(html[data-theme="dark"]) .compactHeader { --header-flow-space: 56px; min-height: 48px; padding: 6px 10px; }
 }
 
 /* Transparency is local to the header; the sidebar keeps its own material. */
@@ -558,49 +562,15 @@
   }
 }
 
-/* Preserve layout space while the glass chrome slides out of the viewport. */
-:global(html[data-theme="dark"]) .header,
-:global(html[data-theme="dark"]) .compactHeader {
-  transition: translate 220ms var(--nb-ease), opacity 180ms ease;
+/* Keep the shared navigation tucked away until upward scroll or top-edge pointer reveal. */
+.header,
+.compactHeader {
+  transition: translate 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, margin-bottom 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-:global(html[data-theme="dark"]) .header[data-scroll-hidden="true"],
-:global(html[data-theme="dark"]) .compactHeader[data-scroll-hidden="true"] {
+.header[data-scroll-hidden="true"],
+.compactHeader[data-scroll-hidden="true"] {
+  margin-bottom: calc(-1 * var(--header-flow-space));
   translate: 0 calc(-100% - 24px);
   opacity: 0;
   pointer-events: none;
-}
-/* Keyboard focus reveals controls immediately, even before the next scroll frame. */
-:global(html[data-theme="dark"]) .header:focus-within,
-:global(html[data-theme="dark"]) .compactHeader:focus-within {
-  translate: 0 0;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.compactHeader[data-reveal-on-top="true"] {
-  position: fixed;
-  z-index: 1100;
-  top: 0;
-  right: 18px;
-  left: 18px;
-  margin: 0;
-  transform: translateY(calc(-100% - 8px));
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform 180ms ease,
-    opacity 180ms ease;
-}
-
-.compactHeader[data-reveal-on-top="true"][data-top-visible="true"] {
-  transform: translateY(0);
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (max-width: 560px) {
-  .compactHeader[data-reveal-on-top="true"] {
-    right: 10px;
-    left: 10px;
-  }
 }

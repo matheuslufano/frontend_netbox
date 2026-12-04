@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -12,6 +12,8 @@ import type {
 import {
   FiCheckCircle,
   FiClock,
+  FiChevronLeft,
+  FiChevronRight,
   FiCopy,
   FiBarChart2,
   FiCreditCard,
@@ -38,7 +40,9 @@ import {
   buscarMensagensAtendimentoChatmix,
   consultarClienteSgp,
   editarConversao,
+  editarLinkWhatsApp,
   getApiErrorMessage,
+  listarLinksWhatsApp,
 } from "@/lib/api";
 import { notifySystem } from "@/components/SystemNotificationProvider";
 import { formatDisplayLink } from "@/lib/links";
@@ -143,6 +147,30 @@ function getWhatsappPreviewPhone(link: AffiliateLink) {
   return "";
 }
 
+function hasWhatsappDestination(link: AffiliateLink) {
+  if (link.linkType === "whatsapp") return true;
+
+  return [link.originalUrl, link.promoLink].some((destination) => {
+    try {
+      const url = new URL(destination);
+      const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+      return (
+        hostname === "wa.me" ||
+        hostname === "whatsapp.com" ||
+        hostname.endsWith(".whatsapp.com") ||
+        /(?:^|\/)whatsapp(?:\/|$)/i.test(url.pathname)
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
+function formatWhatsappDisplayPhone(phone: string | null | undefined) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits ? `+${digits}` : "";
+}
+
 function getWhatsappPreviewMessage(link: AffiliateLink) {
   const destinations = [link.whatsappLink, link.originalUrl, link.promoLink];
 
@@ -156,7 +184,7 @@ function getWhatsappPreviewMessage(link: AffiliateLink) {
       try {
         decodedMessage = decodeURIComponent(rawMessage);
       } catch {
-        // URLSearchParams já decodifica o texto; mantém o valor original sem dupla codificação.
+        // URLSearchParams jÃ¡ decodifica o texto; mantÃ©m o valor original sem dupla codificaÃ§Ã£o.
       }
 
       return decodedMessage
@@ -238,12 +266,12 @@ type SaleStatusInfo = {
   description: string;
 };
 
-const DEFAULT_EMPTY_MESSAGE = "Nenhum afiliado encontrado no relatório.";
+const DEFAULT_EMPTY_MESSAGE = "Nenhum afiliado encontrado no relatÃ³rio.";
 
 const AFFILIATE_VIEW_OPTIONS: SelectOption<AffiliateViewMode>[] = [
-  { value: "compact", label: "Visualização compacta", icon: FiList },
-  { value: "medium", label: "Visualização média", icon: FiCreditCard },
-  { value: "detailed", label: "Visualização detalhada", icon: FiGrid },
+  { value: "compact", label: "VisualizaÃ§Ã£o compacta", icon: FiList },
+  { value: "medium", label: "VisualizaÃ§Ã£o mÃ©dia", icon: FiCreditCard },
+  { value: "detailed", label: "VisualizaÃ§Ã£o detalhada", icon: FiGrid },
 ];
 
 const DETAIL_TAB_OPTIONS: SelectOption<DetailTab>[] = [
@@ -316,7 +344,7 @@ export default function AffiliateDetails({
   async function handleDeleteLink(id: number, name?: string | null) {
     const label = name || `ID #${id}`;
     const confirmed = window.confirm(
-      `Deseja apagar o link "${label}"? Essa ação também remove os cliques desse link.`,
+      `Deseja apagar o link "${label}"? Essa aÃ§Ã£o tambÃ©m remove os cliques desse link.`,
     );
 
     if (!confirmed) return;
@@ -331,7 +359,7 @@ export default function AffiliateDetails({
       });
       refresh();
     } catch (error) {
-      siteAlert(getApiErrorMessage(error, "Não foi possível apagar o link."));
+      siteAlert(getApiErrorMessage(error, "NÃ£o foi possÃ­vel apagar o link."));
     } finally {
       setDeletingLinkId(null);
     }
@@ -426,7 +454,7 @@ function DetailsHeader({
 
         {activeTab === "links" && (
           <SegmentedControl
-            ariaLabel="Visualização dos afiliados"
+            ariaLabel="VisualizaÃ§Ã£o dos afiliados"
             role="group"
             options={AFFILIATE_VIEW_OPTIONS}
             value={activeViewMode}
@@ -579,7 +607,7 @@ function ConversionSummary({
         <div><span>Links</span><strong>{totalLinks}</strong></div>
         <div><span>Cliques</span><strong>{totalClicks}</strong></div>
         <div><span>SGP</span><strong>{totalSgp}</strong></div>
-        <div className={styles.conversionHeroConversions}><span>Conversões</span><strong>{totalConversions}</strong></div>
+        <div className={styles.conversionHeroConversions}><span>ConversÃµes</span><strong>{totalConversions}</strong></div>
       </div>
 
       <div className={styles.conversionRanking}>
@@ -589,7 +617,7 @@ function ConversionSummary({
 
         {ranking.length === 0 ? (
           <p className={styles.emptyText}>
-            Nenhum afiliado gerou conversão ainda.
+            Nenhum afiliado gerou conversÃ£o ainda.
           </p>
         ) : (
           <div className={styles.rankingList}>
@@ -597,7 +625,7 @@ function ConversionSummary({
               <div key={affiliate.affiliateId} className={styles.rankingItem}>
                 <RankingAffiliateAvatar affiliate={affiliate} />
                 <strong title={affiliate.affiliate}>{affiliate.affiliate}</strong>
-                <span className={styles.rankPosition}>{index + 1}º lugar</span>
+                <span className={styles.rankPosition}>{index + 1}Âº lugar</span>
               </div>
             ))}
           </div>
@@ -620,8 +648,8 @@ function RankingAffiliateAvatar({ affiliate }: { affiliate: AffiliateDetail }) {
       href={`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.affiliateId}`}
       className={styles.rankingAvatar}
       style={avatarStyle}
-      aria-label={`Abrir relatório de link individual de ${affiliate.affiliate}`}
-      title={`Abrir relatório de ${affiliate.affiliate}`}
+      aria-label={`Abrir relatÃ³rio de link individual de ${affiliate.affiliate}`}
+      title={`Abrir relatÃ³rio de ${affiliate.affiliate}`}
     >
       <Avatar name={affiliate.affiliate} photoUrl={photoUrl} alt={`Foto de ${affiliate.affiliate}`} />
     </Link>
@@ -734,7 +762,7 @@ function AffiliateMediumCard({
       />
 
       <div className={styles.linkPreviewHeader}>
-        <h4>Links de divulgação</h4>
+        <h4>Links de divulgaÃ§Ã£o</h4>
         <span>{block.links.length} links</span>
       </div>
 
@@ -824,7 +852,7 @@ function ClickPerformanceChart({
   return (
     <section className={`${reportStyles.dataSection} ${styles.clickPerformanceSection}`} aria-label="Desempenho dos cliques">
       <div className={styles.clickChartHeader}>
-        <div><strong>Desempenho dos cliques</strong><span>{selectedLink ? `${displayCompactLinkName(selectedLink, affiliateName)} · últimos 14 dias` : "Nenhum link selecionado"}</span></div>
+        <div><strong>Desempenho dos cliques</strong><span>{selectedLink ? `${displayCompactLinkName(selectedLink, affiliateName)} Â· Ãºltimos 14 dias` : "Nenhum link selecionado"}</span></div>
         <b>{selectedLink?.clicks || 0} cliques</b>
       </div>
       <div className={styles.clickChartArea}>
@@ -872,8 +900,8 @@ function AffiliateShowcaseAvatar({ block }: { block: AffiliateDetail }) {
         href={`/links-campanhas/relatorios/link?period=30&affiliateId=${block.affiliateId}`}
         className={styles.showcaseAvatarCircle}
         style={avatarStyle}
-        aria-label={`Abrir relatório de link individual de ${block.affiliate}`}
-        title={`Abrir relatório de ${block.affiliate}`}
+        aria-label={`Abrir relatÃ³rio de link individual de ${block.affiliate}`}
+        title={`Abrir relatÃ³rio de ${block.affiliate}`}
       >
         <Avatar name={block.affiliate} photoUrl={photoUrl} alt={`Foto de ${block.affiliate}`} className={styles.showcaseAvatarImage} />
       </Link>
@@ -889,6 +917,7 @@ function AffiliateShowcaseAvatar({ block }: { block: AffiliateDetail }) {
 function AffiliateDetailedCard({
   block,
   deletingLinkId,
+  onRefreshReport,
   onCopyLink,
   onDeleteLink,
   onOpenLinkConversions,
@@ -904,6 +933,34 @@ function AffiliateDetailedCard({
   const [contactModalError, setContactModalError] = useState("");
   const [contactsTab, setContactsTab] = useState<"contacts" | "clicks">("contacts");
   const [selectedPerformanceLinkId, setSelectedPerformanceLinkId] = useState<number | null>(null);
+  const showcaseLinkListRef = useRef<HTMLDivElement>(null);
+  const [canScrollLinksLeft, setCanScrollLinksLeft] = useState(false);
+  const [canScrollLinksRight, setCanScrollLinksRight] = useState(false);
+
+  useEffect(() => {
+    const showcaseLinkList = showcaseLinkListRef.current;
+    if (!showcaseLinkList) return;
+    const updateScrollControls = () => {
+      setCanScrollLinksLeft(showcaseLinkList.scrollLeft > 0);
+      setCanScrollLinksRight(
+        showcaseLinkList.scrollLeft + showcaseLinkList.clientWidth < showcaseLinkList.scrollWidth - 1,
+      );
+    };
+    updateScrollControls();
+    showcaseLinkList.addEventListener("scroll", updateScrollControls);
+    window.addEventListener("resize", updateScrollControls);
+    return () => {
+      showcaseLinkList.removeEventListener("scroll", updateScrollControls);
+      window.removeEventListener("resize", updateScrollControls);
+    };
+  }, [block.links.length]);
+
+  const scrollShowcaseLinks = (direction: -1 | 1) => {
+    const showcaseLinkList = showcaseLinkListRef.current;
+    if (showcaseLinkList) {
+      showcaseLinkList.scrollBy({ left: direction * showcaseLinkList.clientWidth * 0.8, behavior: "smooth" });
+    }
+  };
 
   useEffect(() => {
     if (!selectedContact) return;
@@ -919,21 +976,32 @@ function AffiliateDetailedCard({
     };
   }, [selectedContact]);
 
-  async function openContact(contact: AffiliateContact) {
+  async function openContact(
+    contact: AffiliateContact,
+    fallbackMessage = "",
+    fallbackTimestamp: string | null = null,
+  ) {
     setSelectedContact(contact);
     setContactMessages([]);
     setContactModalError("");
+    setContactModalLoading(false);
+    const fallback = fallbackMessage.trim()
+      ? [{ id: `whatsapp-link-message-${contact.id}`, text: fallbackMessage, timestamp: fallbackTimestamp, incoming: true }]
+      : [];
     const attendanceId = contact.attendanceIds[0];
     if (!attendanceId) {
-      setContactModalError("Este cliente não possui atendimento do Chatmix vinculado.");
+      if (fallback.length) setContactMessages(fallback);
+      else setContactModalError("Este cliente nÃ£o possui atendimento do Chatmix vinculado.");
       return;
     }
     setContactModalLoading(true);
     try {
       const result = await buscarMensagensAtendimentoChatmix(attendanceId);
-      setContactMessages(result.messages.map(normalizeContactChatMessage));
+      const messages = result.messages.map(normalizeContactChatMessage);
+      setContactMessages(messages.length ? messages : fallback);
     } catch (error) {
-      setContactModalError(getApiErrorMessage(error, "Não foi possível carregar a conversa."));
+      if (fallback.length) setContactMessages(fallback);
+      else setContactModalError(getApiErrorMessage(error, "NÃ£o foi possÃ­vel carregar a conversa."));
     } finally {
       setContactModalLoading(false);
     }
@@ -972,10 +1040,17 @@ function AffiliateDetailedCard({
         {block.links.length === 0 ? (
           <p className={styles.emptyInlineText}>Nenhum link cadastrado.</p>
         ) : (
-          <div
-            className={styles.showcaseLinkList}
-            tabIndex={0}
-            aria-label="Cartões de links do afiliado; role horizontalmente para ver todos"
+          <div className={styles.showcaseLinkCarousel} data-component="affiliate-link-carousel">
+            {canScrollLinksLeft && (
+              <button id={`affiliate-links-scroll-left-${block.affiliateId}`} type="button" className={`${styles.showcaseLinkScrollButton} ${styles.showcaseLinkScrollButtonLeft}`} onClick={() => scrollShowcaseLinks(-1)} aria-label="Mostrar cartÃµes anteriores">
+                <FiChevronLeft aria-hidden="true" />
+              </button>
+            )}
+            <div
+              ref={showcaseLinkListRef}
+              className={styles.showcaseLinkList}
+              tabIndex={0}
+            aria-label="CartÃµes de links do afiliado; role horizontalmente para ver todos"
           >
             {block.links.map((link) => (
               <AffiliateShowcaseLink
@@ -986,6 +1061,7 @@ function AffiliateDetailedCard({
                 onCopyLink={onCopyLink}
                 onDeleteLink={onDeleteLink}
                 onOpenConversions={onOpenLinkConversions}
+                onRefreshLink={onRefreshReport}
                 selectedForPerformance={selectedPerformanceLinkId === link.id}
                 onSelectPerformance={() => {
                   setSelectedPerformanceLinkId(link.id);
@@ -993,6 +1069,12 @@ function AffiliateDetailedCard({
                 }}
               />
             ))}
+            </div>
+            {canScrollLinksRight && (
+              <button id={`affiliate-links-scroll-right-${block.affiliateId}`} type="button" className={`${styles.showcaseLinkScrollButton} ${styles.showcaseLinkScrollButtonRight}`} onClick={() => scrollShowcaseLinks(1)} aria-label="Mostrar prÃ³ximos cartÃµes">
+                <FiChevronRight aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -1003,7 +1085,7 @@ function AffiliateDetailedCard({
             <button type="button" role="tab" aria-selected={contactsTab === "contacts"} className={contactsTab === "contacts" ? styles.showcaseTabActive : ""} onClick={() => setContactsTab("contacts")}><FiUsers aria-hidden="true" /> Clientes</button>
             <button type="button" role="tab" aria-selected={contactsTab === "clicks"} className={contactsTab === "clicks" ? styles.showcaseTabActive : ""} onClick={() => setContactsTab("clicks")}><FiBarChart2 aria-hidden="true" /> Desempenho</button>
           </div>
-          <strong>Clientes alcançados</strong>
+          <strong>Clientes alcanÃ§ados</strong>
           <span className={styles.showcaseContactCount}>
             <FiUsers aria-hidden="true" /> {totalContacts}
           </span>
@@ -1013,7 +1095,7 @@ function AffiliateDetailedCard({
           <ClickPerformanceChart block={block} reportStyles={reportStyles} selectedLinkId={selectedPerformanceLinkId} affiliateName={block.affiliate} />
         ) : contacts.length === 0 ? (
           <p className={styles.emptyInlineText}>
-            Nenhum cliente identificado nas conversões.
+            Nenhum cliente identificado nas conversÃµes.
           </p>
         ) : (
           <div className={styles.showcaseContactList}>
@@ -1023,13 +1105,13 @@ function AffiliateDetailedCard({
                   {(contact.name || contact.phone || "C").trim().charAt(0).toUpperCase()}
                 </span>
                 <div className={styles.showcaseContactIdentity}>
-                  <strong>{contact.name || "Cliente não identificado"}</strong>
+                  <strong>{contact.name || "Cliente nÃ£o identificado"}</strong>
                   <span>
                     {contact.phone
                       ? formatPhone(contact.phone)
                       : contact.document
                         ? formatDocument(contact.document)
-                        : "Contato não informado"}
+                        : "Contato nÃ£o informado"}
                   </span>
                   <small>
                     {contact.shortCodes.map((code) => `#${code}`).join(" ")}
@@ -1056,7 +1138,7 @@ function AffiliateDetailedCard({
               <div className={integrationStyles.whatsappTopbar}>
                 <div className={integrationStyles.whatsappContact}>
                   <span className={integrationStyles.whatsappAvatar}>{(selectedContact.name || "C").charAt(0).toUpperCase()}</span>
-                  <div><strong>{selectedContact.name || "Cliente não identificado"}</strong><small>{selectedContact.phone ? formatPhone(selectedContact.phone) : "Conversa do atendimento convertido"}</small></div>
+                  <div><strong>{selectedContact.name || "Cliente nÃ£o identificado"}</strong><small>{selectedContact.phone ? formatPhone(selectedContact.phone) : "Conversa do atendimento convertido"}</small></div>
                 </div>
                 <span className={integrationStyles.whatsappCount}>{contactMessages.length}</span>
               </div>
@@ -1084,7 +1166,7 @@ function normalizeContactChatMessage(value: unknown, index: number): ContactChat
   const content = record.content && typeof record.content === "object" ? record.content as Record<string, unknown> : {};
   const data = record.data && typeof record.data === "object" ? record.data as Record<string, unknown> : {};
   const pick = (source: Record<string, unknown>, keys: string[]) => keys.map((key) => source[key]).find((item) => typeof item === "string" && item.trim()) as string | undefined;
-  const text = pick(content, ["content", "message", "text", "body", "caption"]) || pick(record, ["message", "text", "body", "caption"]) || pick(data, ["message", "text", "body", "caption"]) || "Mensagem sem conteúdo textual";
+  const text = pick(content, ["content", "message", "text", "body", "caption"]) || pick(record, ["message", "text", "body", "caption"]) || pick(data, ["message", "text", "body", "caption"]) || "Mensagem sem conteÃºdo textual";
   const type = String(record.type || "").toLowerCase();
   const direction = String(record.direction || "").toLowerCase();
   const fromMe = record.fromMe ?? record.from_me ?? data.fromMe ?? data.from_me;
@@ -1092,12 +1174,12 @@ function normalizeContactChatMessage(value: unknown, index: number): ContactChat
   const timestamp = pick(record, ["createdAt", "created_at", "sentAt", "sent_at", "timestamp", "date", "utcDhMessageSent"]) || null;
   return { id: String(record.id || record.messageId || `contact-message-${index}`), text, timestamp, incoming };
 /*
-É o mesmo pré só pouquíssimo ah só tomar em veículos é bizarro isso pra ele ter lá em momento sinceridade também ao futebol a sobremaneira para agradecimento do esporte para espaço se de morer Aristê para o primeiro assadinho muito bom de bom saber muito analisa jogar música de voz tá ligado pra cada análise tá aqui na lisa frio está do lado se ganhou a santeira carne ciclo a publicar meu pai carros da alegre foi desaminhando segura se né pode ter impossível adequar comercialmente fúridos de ideia de cara brutal bem horas colorido mais colorido mais colorido porque tinha mais coloquita ali marrãozinho tá legal marrão tá legal marrãozinho tá cresce usar o que inspirado tem mais versão que nasci traduzi vogas melhor}
+Ã‰ o mesmo prÃ© sÃ³ pouquÃ­ssimo ah sÃ³ tomar em veÃ­culos Ã© bizarro isso pra ele ter lÃ¡ em momento sinceridade tambÃ©m ao futebol a sobremaneira para agradecimento do esporte para espaÃ§o se de morer AristÃª para o primeiro assadinho muito bom de bom saber muito analisa jogar mÃºsica de voz tÃ¡ ligado pra cada anÃ¡lise tÃ¡ aqui na lisa frio estÃ¡ do lado se ganhou a santeira carne ciclo a publicar meu pai carros da alegre foi desaminhando segura se nÃ© pode ter impossÃ­vel adequar comercialmente fÃºridos de ideia de cara brutal bem horas colorido mais colorido mais colorido porque tinha mais coloquita ali marrÃ£ozinho tÃ¡ legal marrÃ£o tÃ¡ legal marrÃ£ozinho tÃ¡ cresce usar o que inspirado tem mais versÃ£o que nasci traduzi vogas melhor}
 
 */
 }
 /*
-aqui dos ajustes ainda se laboratórios então a peça de pesquisas pesquisas para a base de ruas para a história era bem assim o modereiro seguro
+aqui dos ajustes ainda se laboratÃ³rios entÃ£o a peÃ§a de pesquisas pesquisas para a base de ruas para a histÃ³ria era bem assim o modereiro seguro
 */
 function AffiliateShowcaseLink({
   link,
@@ -1106,6 +1188,7 @@ function AffiliateShowcaseLink({
   onCopyLink,
   onDeleteLink,
   onOpenConversions,
+  onRefreshLink,
   selectedForPerformance,
   onSelectPerformance,
 }: {
@@ -1115,11 +1198,13 @@ function AffiliateShowcaseLink({
   onCopyLink: (link: string) => Promise<void>;
   onDeleteLink: (id: number, name?: string | null) => Promise<void>;
   onOpenConversions: (link: AffiliateLink) => void;
+  onRefreshLink: () => void;
   selectedForPerformance: boolean;
   onSelectPerformance: () => void;
 }) {
   const isWhatsAppLink = link.linkType === "whatsapp";
   const isCampaignLink = link.linkType === "campaign";
+  const hasWhatsappConversationPreview = hasWhatsappDestination(link);
   const hasClientData = (link.conversionEvents ?? []).some(
     hasIdentifiedClientConversion,
   );
@@ -1133,27 +1218,183 @@ function AffiliateShowcaseLink({
     ? { label: "Link do WhatsApp", Icon: FiMessageCircle, className: styles.showcaseLinkTypeWhatsapp }
     : link.linkType === "campaign"
       ? { label: "Link de campanha", Icon: BsMegaphoneFill, className: styles.showcaseLinkTypeCampaign }
-      : { label: "Link individual", Icon: FiLink, className: styles.showcaseLinkTypeIndividual };
+      : link.linkType === "official"
+        ? { label: "Site oficial Netbox", Icon: FiExternalLink, className: styles.showcaseLinkTypeOfficial }
+        : { label: "Link individual", Icon: FiLink, className: styles.showcaseLinkTypeIndividual };
+  const linkCardTypeClass = isWhatsAppLink
+    ? styles.showcaseLinkCardWhatsapp
+    : isCampaignLink
+      ? styles.showcaseLinkCardCampaign
+      : link.linkType === "official"
+        ? styles.showcaseLinkCardOfficial
+        : styles.showcaseLinkCardIndividual;
   const TypeIcon = typeMeta.Icon;
   const previewUrl = getPublicLinkPreviewUrl(link.originalUrl);
   const previewSandbox = previewUrl
     ? getLinkPreviewSandbox(previewUrl)
     : "allow-scripts allow-forms";
   const [previewLoadFailed, setPreviewLoadFailed] = useState(false);
-  const whatsappPreviewPhone = isWhatsAppLink
+  const [isWhatsappEditorOpen, setIsWhatsappEditorOpen] = useState(false);
+  const [isWhatsappEditorLoading, setIsWhatsappEditorLoading] = useState(false);
+  const [isWhatsappEditorSaving, setIsWhatsappEditorSaving] = useState(false);
+  const [whatsappEditorConfigId, setWhatsappEditorConfigId] = useState<number | null>(null);
+  const [whatsappEditorName, setWhatsappEditorName] = useState("");
+  const [whatsappEditorMessage, setWhatsappEditorMessage] = useState("");
+  const [whatsappEditorError, setWhatsappEditorError] = useState("");
+  const linkCardRef = useRef<HTMLElement | null>(null);
+  const [whatsappHoverPopoverPosition, setWhatsappHoverPopoverPosition] = useState<{
+    left: number;
+    top: number;
+    placement: "above" | "below" | "left" | "right";
+  } | null>(null);
+  const [whatsappHoverPopoverMessage, setWhatsappHoverPopoverMessage] = useState("");
+  const [whatsappHoverPopoverPhone, setWhatsappHoverPopoverPhone] = useState("");
+  const whatsappHoverDialogRef = useRef<HTMLDivElement | null>(null);
+  const whatsappPreviewPhone = hasWhatsappConversationPreview
     ? getWhatsappPreviewPhone(link)
     : "";
-  const whatsappPreviewMessage = isWhatsAppLink
+  const whatsappPreviewMessage = hasWhatsappConversationPreview
     ? getWhatsappPreviewMessage(link)
     : "";
 
+  async function openWhatsappEditor() {
+    setIsWhatsappEditorOpen(true);
+    setIsWhatsappEditorLoading(true);
+    setWhatsappEditorError("");
+    setWhatsappEditorConfigId(null);
+    setWhatsappEditorName(link.name || "");
+    setWhatsappEditorMessage("");
+
+    try {
+      const whatsappLinks = await listarLinksWhatsApp();
+      const configuredLink = whatsappLinks.find(
+        (item) => item.link.id === link.id && item.name === link.name,
+      ) || whatsappLinks.find((item) => item.link.id === link.id);
+
+      if (!configuredLink) {
+        throw new Error("Não foi encontrado um registro de WhatsApp associado a este cartão.");
+      }
+
+      setWhatsappEditorConfigId(configuredLink.id);
+      setWhatsappEditorName(configuredLink.name);
+      setWhatsappEditorMessage(configuredLink.originalMessage);
+    } catch (error) {
+      setWhatsappEditorError(getApiErrorMessage(error, "Não foi possível carregar os dados do link."));
+    } finally {
+      setIsWhatsappEditorLoading(false);
+    }
+  }
+
+  async function saveWhatsappEditor() {
+    if (!whatsappEditorConfigId) return;
+    if (!whatsappEditorName.trim()) {
+      setWhatsappEditorError("Informe o nome do link.");
+      return;
+    }
+
+    setIsWhatsappEditorSaving(true);
+    setWhatsappEditorError("");
+    try {
+      const updatedLink = await editarLinkWhatsApp(whatsappEditorConfigId, {
+        name: whatsappEditorName.trim(),
+        message: whatsappEditorMessage,
+      });
+      setWhatsappHoverPopoverMessage(updatedLink.finalMessage);
+      setWhatsappHoverPopoverPhone(formatWhatsappDisplayPhone(updatedLink.whatsappNumber));
+      setIsWhatsappEditorOpen(false);
+      siteAlert("Nome e mensagem do link atualizados com sucesso.");
+      onRefreshLink();
+    } catch (error) {
+      setWhatsappEditorError(getApiErrorMessage(error, "Não foi possível salvar as alterações do link."));
+    } finally {
+      setIsWhatsappEditorSaving(false);
+    }
+  }
+
+  const showWhatsappHoverPopover = async () => {
+    const linkCard = linkCardRef.current;
+    if (!hasWhatsappConversationPreview || !linkCard) return;
+
+    const cardBounds = linkCard.getBoundingClientRect();
+    const popoverWidth = Math.min(340, window.innerWidth - 24);
+    const left = Math.min(
+      Math.max(cardBounds.left + cardBounds.width / 2 - popoverWidth / 2, 12),
+      window.innerWidth - popoverWidth - 12,
+    );
+    const top = Math.max(12, cardBounds.top - 14);
+    setWhatsappHoverPopoverPosition({ left, top, placement: "above" });
+
+    const directMessage = getWhatsappPreviewMessage(link);
+    const directPhone = getWhatsappPreviewPhone(link);
+    setWhatsappHoverPopoverMessage(directMessage);
+    setWhatsappHoverPopoverPhone(directPhone);
+    if (directMessage && directPhone) return;
+
+    try {
+      const whatsappLinks = await listarLinksWhatsApp();
+      const configuredLink = whatsappLinks.find((item) => item.link.id === link.id);
+      if (!directMessage) {
+        setWhatsappHoverPopoverMessage(configuredLink?.finalMessage || configuredLink?.originalMessage || "");
+      }
+      if (!directPhone) {
+        setWhatsappHoverPopoverPhone(formatWhatsappDisplayPhone(configuredLink?.whatsappNumber));
+      }
+    } catch {
+      if (!directMessage) setWhatsappHoverPopoverMessage("");
+    }
+  };
+
+  useLayoutEffect(() => {
+    const linkCard = linkCardRef.current;
+    const whatsappHoverDialog = whatsappHoverDialogRef.current;
+    if (!whatsappHoverPopoverPosition || !linkCard || !whatsappHoverDialog) return;
+
+    const cardBounds = linkCard.getBoundingClientRect();
+    const dialogBounds = whatsappHoverDialog.getBoundingClientRect();
+    const availableSpaceAbove = cardBounds.top - 14;
+    const availableSpaceBelow = window.innerHeight - cardBounds.bottom - 14;
+    const availableSpaceLeft = cardBounds.left - 14;
+    const availableSpaceRight = window.innerWidth - cardBounds.right - 14;
+
+    let placement: "above" | "below" | "left" | "right";
+    if (dialogBounds.height <= availableSpaceAbove) placement = "above";
+    else if (dialogBounds.height <= availableSpaceBelow) placement = "below";
+    else placement = availableSpaceRight >= availableSpaceLeft ? "right" : "left";
+
+    const top = placement === "above"
+      ? Math.max(12, cardBounds.top - 14)
+      : placement === "below"
+        ? cardBounds.bottom + 14
+        : Math.min(
+            Math.max(cardBounds.top + cardBounds.height / 2 - dialogBounds.height / 2, 12),
+            window.innerHeight - dialogBounds.height - 12,
+          );
+    const preferredLeft = placement === "left"
+      ? cardBounds.left - dialogBounds.width - 14
+      : placement === "right"
+        ? cardBounds.right + 14
+        : cardBounds.left + cardBounds.width / 2 - dialogBounds.width / 2;
+    const left = Math.min(
+      Math.max(preferredLeft, 12),
+      window.innerWidth - dialogBounds.width - 12,
+    );
+
+    if (
+      whatsappHoverPopoverPosition.placement !== placement ||
+      Math.abs(whatsappHoverPopoverPosition.top - top) > 1 ||
+      Math.abs(whatsappHoverPopoverPosition.left - left) > 1
+    ) {
+      setWhatsappHoverPopoverPosition({ left, top, placement });
+    }
+  }, [whatsappHoverPopoverPosition, whatsappHoverPopoverMessage]);
+
   return (
     <section
+      ref={linkCardRef}
       id={`affiliate-link-card-${link.id}`}
       className={cx(
         styles.showcaseLinkCard,
-        isWhatsAppLink && styles.showcaseLinkCardWhatsapp,
-        isCampaignLink && styles.showcaseLinkCardCampaign,
+        linkCardTypeClass,
         hasConversions && styles.showcaseLinkCardConverted,
         selectedForPerformance && styles.showcaseLinkCardSelected,
       )}
@@ -1162,7 +1403,24 @@ function AffiliateShowcaseLink({
       role="button"
       tabIndex={0}
       aria-pressed={selectedForPerformance}
+      aria-describedby={whatsappHoverPopoverPosition && hasWhatsappConversationPreview ? `affiliate-whatsapp-hover-dialog-${link.id}` : undefined}
       onClick={onSelectPerformance}
+      onMouseEnter={showWhatsappHoverPopover}
+      onMouseLeave={() => {
+        setWhatsappHoverPopoverPosition(null);
+        setWhatsappHoverPopoverMessage("");
+        setWhatsappHoverPopoverPhone("");
+      }}
+      onFocus={(event) => {
+        if (event.target === event.currentTarget && event.currentTarget.matches(":focus-visible")) {
+          showWhatsappHoverPopover();
+        }
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setWhatsappHoverPopoverPosition(null);
+        }
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -1177,7 +1435,7 @@ function AffiliateShowcaseLink({
             className={styles.showcaseWhatsappPreview}
             data-component="affiliate-whatsapp-preview"
             role="img"
-            aria-label={`Prévia WhatsApp Web${whatsappPreviewPhone ? ` para ${whatsappPreviewPhone}` : ""}${whatsappPreviewMessage ? `. Mensagem: ${whatsappPreviewMessage}` : ""}`}
+            aria-label={`PrÃ©via WhatsApp Web${whatsappPreviewPhone ? ` para ${whatsappPreviewPhone}` : ""}${whatsappPreviewMessage ? `. Mensagem: ${whatsappPreviewMessage}` : ""}`}
           >
             <div className={styles.showcaseWhatsappPreviewHeader}>
               <Image
@@ -1195,7 +1453,7 @@ function AffiliateShowcaseLink({
                 <p className={styles.showcaseWhatsappPreviewMessage}>
                   {whatsappPreviewMessage || "Este link abre uma conversa no WhatsApp."}
                 </p>
-                <small>agora <span aria-label="Enviada e entregue">✓✓</span></small>
+                <small>agora <span aria-label="Enviada e entregue">âœ“âœ“</span></small>
               </div>
             </div>
             <div className={styles.showcaseWhatsappPreviewFooter}>
@@ -1209,7 +1467,7 @@ function AffiliateShowcaseLink({
             className={styles.showcaseCampaignPreview}
             data-component="affiliate-campaign-preview"
             role="img"
-            aria-label={`Prévia da campanha ${link.campaignName || displayCompactLinkName(link, affiliateName)}`}
+            aria-label={`PrÃ©via da campanha ${link.campaignName || displayCompactLinkName(link, affiliateName)}`}
           >
             <div className={styles.showcaseCampaignPreviewHeader}>
               <BsMegaphoneFill aria-hidden="true" />
@@ -1229,7 +1487,7 @@ function AffiliateShowcaseLink({
         ) : previewUrl && !previewLoadFailed ? (
           <iframe
             src={previewUrl}
-            title={`Prévia do site ${displayCompactLinkName(link, affiliateName)}`}
+            title={`PrÃ©via do site ${displayCompactLinkName(link, affiliateName)}`}
             width={1920}
             height={1080}
             loading="lazy"
@@ -1242,18 +1500,46 @@ function AffiliateShowcaseLink({
           <div
             className={styles.showcaseLinkPreviewError}
             role="img"
-            aria-label="Não foi possível carregar a prévia do site."
+            aria-label="NÃ£o foi possÃ­vel carregar a prÃ©via do site."
           >
             <FiFile aria-hidden="true" />
           </div>
         ) : (
           <div className={styles.showcaseLinkPreviewUnavailable} aria-hidden="true">
             <FiGrid />
-            <span>Prévia indisponível</span>
+            <span>PrÃ©via indisponÃ­vel</span>
           </div>
         )}
       </div>
 
+      {whatsappHoverPopoverPosition && hasWhatsappConversationPreview && typeof document !== "undefined" && createPortal(
+        <div
+          ref={whatsappHoverDialogRef}
+          id={`affiliate-whatsapp-hover-dialog-${link.id}`}
+          className={cx(
+            styles.showcaseWhatsappHoverDialog,
+            whatsappHoverPopoverPosition.placement === "below" && styles.showcaseWhatsappHoverDialogBelow,
+            whatsappHoverPopoverPosition.placement === "left" && styles.showcaseWhatsappHoverDialogLeft,
+            whatsappHoverPopoverPosition.placement === "right" && styles.showcaseWhatsappHoverDialogRight,
+          )}
+          style={{ left: whatsappHoverPopoverPosition.left, top: whatsappHoverPopoverPosition.top }}
+          data-component="affiliate-whatsapp-hover-dialog"
+          role="tooltip"
+          aria-label={`Conversa do WhatsApp: ${whatsappHoverPopoverMessage || whatsappPreviewMessage || "mensagem pronta no link"}`}
+        >
+          <div className={styles.showcaseWhatsappHoverDialogHeader}>
+            <Image src="/conversion-icons/whatsapp.png" alt="" width={34} height={34} />
+            <div><strong>Netbox WhatsApp</strong><span>{whatsappHoverPopoverPhone || whatsappPreviewPhone || "Número não informado"}</span></div>
+          </div>
+          <div className={styles.showcaseWhatsappHoverDialogConversation}>
+            <div className={styles.showcaseWhatsappHoverDialogMessage}>
+              <p>{whatsappHoverPopoverMessage || whatsappPreviewMessage || "Este link abre uma conversa no WhatsApp."}</p>
+              <small>agora <span aria-label="Enviada e entregue">✓✓</span></small>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
 
       <div className={styles.showcaseLinkMain}>
         <span className={cx(styles.showcaseLinkTypeIcon, typeMeta.className)} title={typeMeta.label} aria-label={typeMeta.label}><TypeIcon aria-hidden="true" /></span>
@@ -1270,6 +1556,8 @@ function AffiliateShowcaseLink({
         target="_blank"
         rel="noopener noreferrer"
         title={link.promoLink}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
       >
         <FiExternalLink aria-hidden="true" />
         <span>{formatDisplayLink(link.promoLink)}</span>
@@ -1282,10 +1570,10 @@ function AffiliateShowcaseLink({
         )}
       >
         <span>
-          Código: <strong>{link.shortCode}</strong>
+          CÃ³digo: <strong>{link.shortCode}</strong>
         </span>
         <span>
-          Cliques: <strong>{link.clicks}</strong>
+          Cliques: <strong id={`affiliate-link-click-count-${link.id}`} className={styles.showcaseClickCount}>{link.clicks}</strong>
         </span>
         {hasEvents ? (
           <button
@@ -1294,17 +1582,18 @@ function AffiliateShowcaseLink({
               styles.showcaseMetricButton,
               styles.showcaseMetricButtonActive,
             )}
-            onClick={() => onOpenConversions(link)}
-            aria-label={`Ver ${link.conversions} conversões do link ${
+            onClick={(event) => { event.stopPropagation(); onOpenConversions(link); }}
+            onKeyDown={(event) => event.stopPropagation()}
+            aria-label={`Ver ${link.conversions} conversÃµes do link ${
               link.name || link.shortCode
             }`}
             title="Ver fluxograma e dados coletados"
           >
-            {isWhatsAppLink ? "Atendimentos" : "Conversões"}: <strong>{isWhatsAppLink ? (link.attendances ?? link.conversions ?? 0) : (link.conversions ?? 0)}</strong>
+            {isWhatsAppLink ? "Atendimentos" : "ConversÃµes"}: <strong>{isWhatsAppLink ? (link.attendances ?? link.conversions ?? 0) : (link.conversions ?? 0)}</strong>
           </button>
         ) : (
           <span>
-            {isWhatsAppLink ? "Atendimentos" : "Conversões"}: <strong>0</strong>
+            {isWhatsAppLink ? "Atendimentos" : "ConversÃµes"}: <strong>0</strong>
           </span>
         )}
       </div>
@@ -1313,17 +1602,36 @@ function AffiliateShowcaseLink({
         <button
           type="button"
           className={styles.showcaseLinkCopyButton}
-          onClick={() => onCopyLink(link.promoLink)}
+          onClick={(event) => { event.stopPropagation(); void onCopyLink(link.promoLink); }}
+          onKeyDown={(event) => event.stopPropagation()}
           aria-label={`Copiar link ${link.name || link.shortCode}`}
           title="Copiar link"
         >
           <FiCopy aria-hidden="true" />
           <span>Copiar link</span>
         </button>
+        {isWhatsAppLink && (
+          <button
+            id={`affiliate-whatsapp-link-edit-button-${link.id}`}
+            type="button"
+            className={styles.showcaseLinkEditButton}
+            onClick={(event) => {
+              event.stopPropagation();
+              void openWhatsappEditor();
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+            aria-label={`Renomear link e editar mensagem de ${link.name || link.shortCode}`}
+            title="Editar nome e mensagem do link"
+            disabled={isWhatsappEditorLoading || isWhatsappEditorSaving}
+          >
+            <FiEdit2 aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           className={styles.showcaseLinkDeleteButton}
-          onClick={() => onDeleteLink(link.id, link.name)}
+          onClick={(event) => { event.stopPropagation(); void onDeleteLink(link.id, link.name); }}
+          onKeyDown={(event) => event.stopPropagation()}
           disabled={deleting}
           aria-label={`Apagar link ${link.name || link.shortCode}`}
           title="Apagar link"
@@ -1331,6 +1639,84 @@ function AffiliateShowcaseLink({
           <FiTrash2 aria-hidden="true" />
         </button>
       </div>
+
+      {isWhatsappEditorOpen && typeof document !== "undefined" && createPortal(
+        <div
+          className={styles.showcaseLinkEditBackdrop}
+          onMouseDown={(event) => {
+            event.stopPropagation();
+            if (event.target === event.currentTarget) setIsWhatsappEditorOpen(false);
+          }}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Escape") setIsWhatsappEditorOpen(false);
+          }}
+        >
+          <form
+            className={styles.showcaseLinkEditModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`affiliate-whatsapp-link-edit-title-${link.id}`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveWhatsappEditor();
+            }}
+          >
+            <header className={styles.showcaseLinkEditHeader}>
+              <div>
+                <span>LINK DO WHATSAPP</span>
+                <h2 id={`affiliate-whatsapp-link-edit-title-${link.id}`}>Editar link</h2>
+              </div>
+              <button type="button" onClick={() => setIsWhatsappEditorOpen(false)} aria-label="Fechar edição">
+                <FiX aria-hidden="true" />
+              </button>
+            </header>
+
+            {isWhatsappEditorLoading ? (
+              <p className={styles.showcaseLinkEditState}>Carregando dados do link...</p>
+            ) : (
+              <>
+                <label className={styles.showcaseLinkEditField} htmlFor={`affiliate-whatsapp-link-name-${link.id}`}>
+                  Nome do link
+                  <input
+                    id={`affiliate-whatsapp-link-name-${link.id}`}
+                    value={whatsappEditorName}
+                    onChange={(event) => setWhatsappEditorName(event.target.value)}
+                    maxLength={120}
+                    required
+                    autoFocus
+                    disabled={isWhatsappEditorSaving}
+                  />
+                </label>
+                <label className={styles.showcaseLinkEditField} htmlFor={`affiliate-whatsapp-link-message-${link.id}`}>
+                  Mensagem do WhatsApp
+                  <textarea
+                    id={`affiliate-whatsapp-link-message-${link.id}`}
+                    value={whatsappEditorMessage}
+                    onChange={(event) => setWhatsappEditorMessage(event.target.value)}
+                    maxLength={1000}
+                    rows={7}
+                    disabled={isWhatsappEditorSaving}
+                  />
+                  <small>{whatsappEditorMessage.length}/1000 caracteres. O código de identificação será aplicado automaticamente ao salvar.</small>
+                </label>
+              </>
+            )}
+
+            {whatsappEditorError && <p className={styles.showcaseLinkEditError} role="alert">{whatsappEditorError}</p>}
+
+            <footer className={styles.showcaseLinkEditActions}>
+              <button type="button" onClick={() => setIsWhatsappEditorOpen(false)} disabled={isWhatsappEditorSaving}>Cancelar</button>
+              <button type="submit" disabled={isWhatsappEditorLoading || isWhatsappEditorSaving || !whatsappEditorConfigId}>
+                <FiSave aria-hidden="true" />
+                {isWhatsappEditorSaving ? "Salvando..." : "Salvar alterações"}
+              </button>
+            </footer>
+          </form>
+        </div>,
+        document.body,
+      )}
     </section>
   );
 }
@@ -1384,7 +1770,7 @@ function AffiliateStats({
   const stats = [
     { label: "Links", value: links },
     { label: "Cliques", value: clicks },
-    { label: "Conversões", value: conversions },
+    { label: "ConversÃµes", value: conversions },
   ];
 
   if (compact) {
@@ -1427,7 +1813,7 @@ function AffiliateLinksTable({
           <tr className={styles.tableHead}>
             <th className={styles.smallCell}>Links dos afiliados</th>
             <th className={styles.smallCell}>Cliques</th>
-            <th className={styles.smallCell}>Conversões</th>
+            <th className={styles.smallCell}>ConversÃµes</th>
             <th className={styles.smallCell}>Copiar Link</th>
             <th className={styles.smallCell}>Apagar</th>
           </tr>
@@ -1656,7 +2042,7 @@ function RefreshReportButton({
   onRefresh: () => void;
   compact?: boolean;
 }) {
-  const label = refreshing ? "Atualizando..." : "Atualizar relatório";
+  const label = refreshing ? "Atualizando..." : "Atualizar relatÃ³rio";
 
   return (
     <button
@@ -1849,12 +2235,12 @@ function ConversionFlowPanel({
       setSelectedConversionForData(null);
       notifySystem({
         type: "success",
-        message: `Conversão #${id} atualizada com sucesso.`,
+        message: `ConversÃ£o #${id} atualizada com sucesso.`,
       });
       onRefresh();
     } catch (error) {
       siteAlert(
-        getApiErrorMessage(error, "Não foi possível atualizar a conversão."),
+        getApiErrorMessage(error, "NÃ£o foi possÃ­vel atualizar a conversÃ£o."),
       );
     } finally {
       setSavingConversionId(null);
@@ -1863,7 +2249,7 @@ function ConversionFlowPanel({
 
   async function deleteConversion(conversion: ConversionWithAffiliate) {
     const confirmed = window.confirm(
-      `Apagar a conversão #${conversion.id}? Essa ação remove o pré-cadastro salvo.`,
+      `Apagar a conversÃ£o #${conversion.id}? Essa aÃ§Ã£o remove o prÃ©-cadastro salvo.`,
     );
 
     if (!confirmed) return;
@@ -1874,11 +2260,11 @@ function ConversionFlowPanel({
       await apagarConversao(conversion.id);
       notifySystem({
         type: "success",
-        message: `Conversão #${conversion.id} apagada com sucesso.`,
+        message: `ConversÃ£o #${conversion.id} apagada com sucesso.`,
       });
       onRefresh();
     } catch (error) {
-      siteAlert(getApiErrorMessage(error, "Não foi possível apagar a conversão."));
+      siteAlert(getApiErrorMessage(error, "NÃ£o foi possÃ­vel apagar a conversÃ£o."));
     } finally {
       setDeletingConversionId(null);
     }
@@ -1915,12 +2301,12 @@ function ConversionFlowPanel({
           [conversion.id]: {
             status: "error",
             document,
-            statusLabel: "CPF/CNPJ inválido",
+            statusLabel: "CPF/CNPJ invÃ¡lido",
           },
         }));
         if (showAlert) {
           siteAlert(
-            "Informe um CPF ou CNPJ válido no pré-cadastro para validar automaticamente no SGP.",
+            "Informe um CPF ou CNPJ vÃ¡lido no prÃ©-cadastro para validar automaticamente no SGP.",
           );
         }
         return;
@@ -1946,7 +2332,7 @@ function ConversionFlowPanel({
             [conversion.id]: {
               status: "not_found",
               document,
-              statusLabel: "Não cadastrado no SGP",
+              statusLabel: "NÃ£o cadastrado no SGP",
             },
           }));
           setStageStatusOverrides((current) => ({
@@ -1955,7 +2341,7 @@ function ConversionFlowPanel({
           }));
           if (showAlert) {
           siteAlert(
-              "CPF/CNPJ do pré-cadastro ainda não foi encontrado como cliente cadastrado no SGP.",
+              "CPF/CNPJ do prÃ©-cadastro ainda nÃ£o foi encontrado como cliente cadastrado no SGP.",
             );
           }
           return;
@@ -1979,8 +2365,8 @@ function ConversionFlowPanel({
             statusLabel: isActive
               ? "Ativo no SGP"
               : hasKnownInactiveStatus
-                ? response.customer.status || "Não ativo no SGP"
-                : response.customer.status || "Status não informado",
+                ? response.customer.status || "NÃ£o ativo no SGP"
+                : response.customer.status || "Status nÃ£o informado",
             messages: validation.messages,
           },
         }));
@@ -1998,7 +2384,7 @@ function ConversionFlowPanel({
           },
         }));
         if (showAlert) {
-          siteAlert(getApiErrorMessage(error, "Não foi possível validar no SGP."));
+          siteAlert(getApiErrorMessage(error, "NÃ£o foi possÃ­vel validar no SGP."));
         }
       } finally {
         if (showLoading) {
@@ -2095,7 +2481,7 @@ function ConversionFlowPanel({
           <div className={styles.conversionReportTitleRow}>
             <div className={styles.conversionTitleIntro}>
               <span>Jornada comercial</span>
-              <h3>Conversões de clientes</h3>
+              <h3>ConversÃµes de clientes</h3>
             </div>
             <div className={styles.conversionViewSwitcher}>
               <span>
@@ -2134,7 +2520,7 @@ function ConversionFlowPanel({
               />
             )}
             <label>
-              <span>Código</span>
+              <span>CÃ³digo</span>
               <select
                 value={effectiveCodeFilter}
                 onChange={(event) => {
@@ -2194,9 +2580,9 @@ function ConversionFlowPanel({
           {linkFilter && (
             <div className={styles.conversionFilterNotice}>
               <div>
-                <span>Conversões do link</span>
+                <span>ConversÃµes do link</span>
                 <strong>
-                  {linkFilter.name || "Link sem nome"} - código{" "}
+                  {linkFilter.name || "Link sem nome"} - cÃ³digo{" "}
                   {linkFilter.shortCode}
                 </strong>
               </div>
@@ -2354,8 +2740,8 @@ function AffiliateFilterPicker({
           <Link
             href={`/links-campanhas/relatorios/link?period=30&affiliateId=${selectedAffiliate.affiliateId}`}
             className={styles.affiliateFilterAvatarReportLink}
-            aria-label={`Abrir relatório de link individual de ${selectedAffiliate.affiliate}`}
-            title={`Abrir relatório de ${selectedAffiliate.affiliate}`}
+            aria-label={`Abrir relatÃ³rio de link individual de ${selectedAffiliate.affiliate}`}
+            title={`Abrir relatÃ³rio de ${selectedAffiliate.affiliate}`}
           >
             <span
               className={cx(
@@ -2432,8 +2818,8 @@ function AffiliateFilterPicker({
                 <Link
                   href={`/links-campanhas/relatorios/link?period=30&affiliateId=${affiliate.affiliateId}`}
                   className={styles.affiliateFilterAvatarReportLink}
-                  aria-label={`Abrir relatório de link individual de ${affiliate.affiliate}`}
-                  title={`Abrir relatório de ${affiliate.affiliate}`}
+                  aria-label={`Abrir relatÃ³rio de link individual de ${affiliate.affiliate}`}
+                  title={`Abrir relatÃ³rio de ${affiliate.affiliate}`}
                 >
                   <Avatar
                     name={affiliate.affiliate}
@@ -2504,8 +2890,8 @@ function AffiliateReportProfile({
         {profileId ? (
           <Link
             href={`/links-campanhas/relatorios/link?period=30&affiliateId=${profileId}`}
-            aria-label={`Abrir relatório de link individual de ${profileName}`}
-            title={`Abrir relatório de ${profileName}`}
+            aria-label={`Abrir relatÃ³rio de link individual de ${profileName}`}
+            title={`Abrir relatÃ³rio de ${profileName}`}
           >
             <Avatar
               name={profileName}
@@ -2536,9 +2922,9 @@ function AffiliateReportProfile({
 
       <div className={styles.reportProfileInfo}>
         <strong>Nome: {profileName}</strong>
-        <span>E-mail: Não informado</span>
+        <span>E-mail: NÃ£o informado</span>
         <span>
-          Cidade: {selectedAffiliate ? "Não informada" : "Várias cidades"}
+          Cidade: {selectedAffiliate ? "NÃ£o informada" : "VÃ¡rias cidades"}
         </span>
       </div>
 
@@ -2553,7 +2939,7 @@ function AffiliateReportProfile({
           <b>{stats.clicks}</b>
         </div>
         <div>
-          <span>Conversões:</span>
+          <span>ConversÃµes:</span>
           <b>{stats.conversions}</b>
         </div>
         <div>
@@ -2626,7 +3012,7 @@ function ConversionObjectiveCard({
       )}
     >
       <div className={styles.objectiveConversionInfo}>
-        <strong>Conversão #{conversion.id}</strong>
+        <strong>ConversÃ£o #{conversion.id}</strong>
         <span>Nome do link: {conversion.linkName || "Link sem nome"}</span>
         <span>
           Destino:{" "}
@@ -2683,7 +3069,7 @@ function ConversionObjectiveCard({
         <button
           type="button"
           onClick={onOpenData}
-          aria-label={`Ver dados da conversão ${conversion.id}`}
+          aria-label={`Ver dados da conversÃ£o ${conversion.id}`}
           title="Ver dados"
         >
           <FiGrid aria-hidden="true" />
@@ -2692,8 +3078,8 @@ function ConversionObjectiveCard({
           type="button"
           onClick={onDelete}
           disabled={isDeleting}
-          aria-label={`Apagar conversão ${conversion.id}`}
-          title="Apagar conversão"
+          aria-label={`Apagar conversÃ£o ${conversion.id}`}
+          title="Apagar conversÃ£o"
         >
           <FiTrash2 aria-hidden="true" />
         </button>
@@ -2870,7 +3256,7 @@ function ConversionDataModal({
       <section id={id} className={styles.conversionDataModalCard}>
         <div className={styles.conversionDataModalHero}>
           <div>
-            <span>Dados da conversão</span>
+            <span>Dados da conversÃ£o</span>
             <h2 id={`${id}-title`}>
               {conversion.visitorName || "Cliente sem nome"}
             </h2>
@@ -2883,7 +3269,7 @@ function ConversionDataModal({
             type="button"
             className={styles.conversionDataModalClose}
             onClick={onClose}
-            aria-label="Fechar dados da conversão"
+            aria-label="Fechar dados da conversÃ£o"
             title="Fechar"
           >
             <FiX aria-hidden="true" />
@@ -2933,10 +3319,10 @@ function ConversionCardHeader({
   return (
     <div className={styles.conversionFlowHeader}>
       <div className={styles.conversionIdentity}>
-        <span>Conversão #{conversion.id}</span>
+        <span>ConversÃ£o #{conversion.id}</span>
         <h3>{conversion.affiliate}</h3>
         <p>
-          {conversion.linkName || "Link sem nome"} - código{" "}
+          {conversion.linkName || "Link sem nome"} - cÃ³digo{" "}
           {conversion.shortCode}
         </p>
       </div>
@@ -2946,11 +3332,11 @@ function ConversionCardHeader({
           type="button"
           className={styles.openConversionDataButton}
           onClick={onOpenDataModal}
-          aria-label={`Visualizar dados da conversão ${conversion.id}`}
-          title="Visualizar dados da conversão"
+          aria-label={`Visualizar dados da conversÃ£o ${conversion.id}`}
+          title="Visualizar dados da conversÃ£o"
         >
           <FiGrid aria-hidden="true" />
-          <span>Dados da conversão</span>
+          <span>Dados da conversÃ£o</span>
         </button>
 
         <span className={cx(styles.finalStatusBadge, finalStatus.className)}>
@@ -2962,8 +3348,8 @@ function ConversionCardHeader({
           className={styles.iconDeleteConversionButton}
           onClick={onDelete}
           disabled={isDeleting}
-          aria-label={`Apagar conversão ${conversion.id}`}
-          title="Apagar conversão"
+          aria-label={`Apagar conversÃ£o ${conversion.id}`}
+          title="Apagar conversÃ£o"
         >
           <FiTrash2 aria-hidden="true" />
         </button>
@@ -2992,7 +3378,7 @@ function ClientDataHeader({
   return (
     <div className={styles.clientDataHeader}>
       <div>
-        <span>Dados da conversão</span>
+        <span>Dados da conversÃ£o</span>
         <strong>{conversion.visitorName || "Cliente sem nome"}</strong>
       </div>
 
@@ -3144,54 +3530,54 @@ function ClientDataList({
   activeTab: ClientDataTab;
 }) {
   const mainItems = [
-    { label: "Nome", value: conversion.visitorName || "Não informado" },
+    { label: "Nome", value: conversion.visitorName || "NÃ£o informado" },
     { label: "WhatsApp", value: formatPhone(conversion.visitorPhone) },
     { label: "CPF/CNPJ", value: formatDocument(conversion.visitorDocument) },
     {
       label: "Cidade coletada",
-      value: conversion.visitorCity || "Não informado",
+      value: conversion.visitorCity || "NÃ£o informado",
     },
-    { label: "Produto", value: conversion.product || "Não informado" },
+    { label: "Produto", value: conversion.product || "NÃ£o informado" },
     { label: "Data", value: formatDateTime(conversion.convertedAt) },
     {
       label: "Destino",
       value: conversion.destination
         ? formatDisplayLink(conversion.destination)
-        : "Não informado",
+        : "NÃ£o informado",
       title: conversion.destination || undefined,
     },
   ];
 
   const accessItems = [
-    { label: "Origem", value: conversion.source || "Não informado" },
-    { label: "UTM source", value: conversion.utmSource || "Não informado" },
-    { label: "UTM medium", value: conversion.utmMedium || "Não informado" },
-    { label: "UTM campanha", value: conversion.utmCampaign || "Não informado" },
+    { label: "Origem", value: conversion.source || "NÃ£o informado" },
+    { label: "UTM source", value: conversion.utmSource || "NÃ£o informado" },
+    { label: "UTM medium", value: conversion.utmMedium || "NÃ£o informado" },
+    { label: "UTM campanha", value: conversion.utmCampaign || "NÃ£o informado" },
     {
-      label: "Referência",
-      value: conversion.referrer || "Não informado",
+      label: "ReferÃªncia",
+      value: conversion.referrer || "NÃ£o informado",
       title: conversion.referrer || undefined,
     },
-    { label: "IP", value: conversion.ipAddress || "Não informado" },
-    { label: "País", value: conversion.geoCountry || "Não informado" },
-    { label: "Região", value: conversion.geoRegion || "Não informado" },
-    { label: "Cidade IP", value: conversion.geoCity || "Não informado" },
+    { label: "IP", value: conversion.ipAddress || "NÃ£o informado" },
+    { label: "PaÃ­s", value: conversion.geoCountry || "NÃ£o informado" },
+    { label: "RegiÃ£o", value: conversion.geoRegion || "NÃ£o informado" },
+    { label: "Cidade IP", value: conversion.geoCity || "NÃ£o informado" },
   ];
 
   const deviceItems = [
-    { label: "Dispositivo", value: conversion.deviceType || "Não informado" },
-    { label: "Navegador", value: conversion.browser || "Não informado" },
-    { label: "Sistema", value: conversion.operatingSystem || "Não informado" },
-    { label: "Plataforma", value: conversion.platform || "Não informado" },
-    { label: "Idioma", value: conversion.language || "Não informado" },
-    { label: "Fuso", value: conversion.timezone || "Não informado" },
+    { label: "Dispositivo", value: conversion.deviceType || "NÃ£o informado" },
+    { label: "Navegador", value: conversion.browser || "NÃ£o informado" },
+    { label: "Sistema", value: conversion.operatingSystem || "NÃ£o informado" },
+    { label: "Plataforma", value: conversion.platform || "NÃ£o informado" },
+    { label: "Idioma", value: conversion.language || "NÃ£o informado" },
+    { label: "Fuso", value: conversion.timezone || "NÃ£o informado" },
     {
       label: "Tela",
       value: formatScreenSize(conversion.screenWidth, conversion.screenHeight),
     },
     {
       label: "User agent",
-      value: conversion.userAgent || "Não informado",
+      value: conversion.userAgent || "NÃ£o informado",
       title: conversion.userAgent || undefined,
     },
   ];
@@ -3309,7 +3695,7 @@ function ConversionStageCard({
       </div>
 
       <div className={styles.stageContentCard}>
-        <span>{index + 1}º - Etapa</span>
+        <span>{index + 1}Âº - Etapa</span>
         <strong>{step.title}</strong>
         <p>{step.description}</p>
 
@@ -3353,7 +3739,7 @@ function SgpStageData({
   const status = isLoading ? "checking" : check?.status;
   const statusLabel = isLoading
     ? "Consultando SGP..."
-    : check?.statusLabel || "Não consultado";
+    : check?.statusLabel || "NÃ£o consultado";
   const boxClassName = cx(
     styles.sgpStageBox,
     status === "active" && styles.sgpStageBoxActive,
@@ -3563,8 +3949,8 @@ function getConversionFlowSteps(
       dateLabel: visitDate,
     },
     {
-      title: "Pré-cadastro",
-      description: "Contato iniciado pelo WhatsApp com código do afiliado.",
+      title: "PrÃ©-cadastro",
+      description: "Contato iniciado pelo WhatsApp com cÃ³digo do afiliado.",
       completed: hasWhatsapp,
       detail: hasWhatsapp
         ? getWhatsappStepDetail(conversion, eventDate)
@@ -3573,7 +3959,7 @@ function getConversionFlowSteps(
       dataItems: getPreCadastroStepItems(conversion),
     },
     {
-      title: "Válidação no Chatmix",
+      title: "VÃ¡lidaÃ§Ã£o no Chatmix",
       description: "Webhook confirmou o atendimento no Chatmix.",
       completed: hasChatmix,
       detail: hasChatmix ? "Atendimento validado" : "Aguardando webhook",
@@ -3581,7 +3967,7 @@ function getConversionFlowSteps(
     },
     {
       title: "Registro no SGP",
-      description: "CPF/CNPJ do pré-cadastro conferido no SGP.",
+      description: "CPF/CNPJ do prÃ©-cadastro conferido no SGP.",
       completed: hasSgp,
       detail: hasSgp
         ? "CPF/CNPJ encontrado no SGP"
@@ -3596,8 +3982,8 @@ function getPreCadastroStepItems(
 ): ConversionStepDataItem[] {
   const items = [
     {
-      label: "Código",
-      value: conversion.shortCode || "Não informado",
+      label: "CÃ³digo",
+      value: conversion.shortCode || "NÃ£o informado",
     },
     {
       label: "Origem",
@@ -3605,7 +3991,7 @@ function getPreCadastroStepItems(
     },
     {
       label: "Cliente",
-      value: conversion.visitorName || "Não informado",
+      value: conversion.visitorName || "NÃ£o informado",
     },
   ];
 
@@ -3645,7 +4031,7 @@ function getChatmixCollectedItems(conversion: ConversionWithAffiliate) {
   return [
     {
       label: "Nome",
-      value: conversion.visitorName || "Não informado",
+      value: conversion.visitorName || "NÃ£o informado",
     },
     {
       label: "WhatsApp",
@@ -3657,20 +4043,20 @@ function getChatmixCollectedItems(conversion: ConversionWithAffiliate) {
     },
     {
       label: "Cidade",
-      value: conversion.visitorCity || "Não informado",
+      value: conversion.visitorCity || "NÃ£o informado",
     },
     {
       label: "Origem",
-      value: conversion.source || "Não informado",
+      value: conversion.source || "NÃ£o informado",
     },
     {
       label: "Evento",
-      value: conversion.type || "Não informado",
+      value: conversion.type || "NÃ£o informado",
       title: conversion.type || undefined,
     },
     {
       label: "Atendimento Chatmix",
-      value: conversion.attendanceId || "Não informado",
+      value: conversion.attendanceId || "NÃ£o informado",
       title: conversion.attendanceId || undefined,
     },
   ];
@@ -3721,7 +4107,7 @@ function getSaleStatusInfo(
     return {
       kind: "lost",
       label: "Venda perdida",
-      description: "Cliente encontrado no SGP, mas não está ativo.",
+      description: "Cliente encontrado no SGP, mas nÃ£o estÃ¡ ativo.",
     };
   }
 
@@ -3744,7 +4130,7 @@ function getSaleStatusInfo(
   return {
     kind: "pending",
     label: "Aguardando",
-    description: "Conversão ainda sem dados suficientes.",
+    description: "ConversÃ£o ainda sem dados suficientes.",
   };
 }
 
@@ -3960,7 +4346,7 @@ function formatDateTime(value?: string | null) {
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) return "Data inválida";
+  if (Number.isNaN(date.getTime())) return "Data invÃ¡lida";
 
   return new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
@@ -3974,7 +4360,7 @@ function formatDateTime(value?: string | null) {
 function formatPhone(value?: string | null) {
   const digits = String(value || "").replace(/\D/g, "");
 
-  if (!digits) return "Não informado";
+  if (!digits) return "NÃ£o informado";
 
   if (digits.length === 11) {
     return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
@@ -3984,7 +4370,7 @@ function formatPhone(value?: string | null) {
     return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
   }
 
-  return value || "Não informado";
+  return value || "NÃ£o informado";
 }
 
 function onlyDigits(value?: string | null) {
@@ -3994,7 +4380,7 @@ function onlyDigits(value?: string | null) {
 function formatDocument(value?: string | null) {
   const digits = onlyDigits(value);
 
-  if (!digits) return "Não informado";
+  if (!digits) return "NÃ£o informado";
 
   if (digits.length === 11) {
     return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
@@ -4004,11 +4390,11 @@ function formatDocument(value?: string | null) {
     return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
   }
 
-  return value || "Não informado";
+  return value || "NÃ£o informado";
 }
 
 function formatScreenSize(width?: number | null, height?: number | null) {
-  if (!width || !height) return "Não informado";
+  if (!width || !height) return "NÃ£o informado";
 
   return `${width} x ${height}`;
 }
@@ -4058,11 +4444,11 @@ function validatePreCadastroWithSgp(
     customerPhone &&
     !phoneNumbersMatch(conversionPhone, customerPhone)
   ) {
-    messages.push("número de celular diferente");
+    messages.push("nÃºmero de celular diferente");
   }
 
   if (conversionPhone && !customerPhone) {
-    messages.push("número de celular não encontrado no SGP");
+    messages.push("nÃºmero de celular nÃ£o encontrado no SGP");
   }
 
   if (

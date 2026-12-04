@@ -48,13 +48,13 @@ function formatRouteSegment(segment: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export default function CompactHeader({ revealOnTop = false }: { revealOnTop?: boolean }) {
+export default function CompactHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [backendState, setBackendState] =
     useState<ConnectionState>("checking");
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const headerRef = useHeaderScrollVisibility(revealOnTop || calendarOpen);
+  const headerRef = useHeaderScrollVisibility(calendarOpen);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarContacts, setCalendarContacts] = useState<AgendaContact[]>([]);
   const [selectedReminder, setSelectedReminder] = useState<{ contact: AgendaContact; appointment: HeaderReminder } | null>(null);
@@ -63,24 +63,6 @@ export default function CompactHeader({ revealOnTop = false }: { revealOnTop?: b
   const [reminderSaving, setReminderSaving] = useState(false);
   const [creatingReminder, setCreatingReminder] = useState(false);
   const [newReminderContact, setNewReminderContact] = useState<AgendaContact | null>(null);
-
-  useEffect(() => {
-    if (!revealOnTop) return;
-    const header = headerRef.current;
-    if (!header) return;
-
-    header.setAttribute("data-top-visible", "false");
-    const updateVisibility = (event: MouseEvent) => {
-      const visible =
-        event.clientY <= 12 ||
-        header.matches(":hover, :focus-within") ||
-        calendarOpen;
-      header.setAttribute("data-top-visible", String(visible));
-    };
-
-    document.addEventListener("mousemove", updateVisibility, { passive: true });
-    return () => document.removeEventListener("mousemove", updateVisibility);
-  }, [calendarOpen, headerRef, revealOnTop]);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,7 +174,6 @@ export default function CompactHeader({ revealOnTop = false }: { revealOnTop?: b
     <header
       ref={headerRef}
       className={styles.compactHeader}
-      data-reveal-on-top={revealOnTop ? "true" : undefined}
       onFocusCapture={() => headerRef.current?.setAttribute("data-top-visible", "true")}
     >
       <div className={styles.compactLeft}>
