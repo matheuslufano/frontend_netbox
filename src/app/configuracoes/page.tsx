@@ -39,7 +39,7 @@ import { notify } from "@/lib/notifications/notify";
 import styles from "./configuracoes.module.css";
 import Avatar from "@/components/profile/Avatar";
 import { FaAnglesLeft } from "react-icons/fa6";
-import { FiTrash2 } from "react-icons/fi";
+import { FiGlobe, FiTrash2 } from "react-icons/fi";
 
 type UserForm = {
   name: string;
@@ -82,6 +82,14 @@ type ChatmixWebhookLog = {
   id: string;
   message: ChatmixRealtimeMessage;
 };
+
+type ChatmixWebhookUrlGroup = {
+  url: string;
+  logs: ChatmixWebhookLog[];
+};
+
+const DEFAULT_CHATMIX_WEBHOOK_URL =
+  "http://72.62.8.85:3001/webhooks/chatmix";
 
 type RealtimeConnectionStatus = "connecting" | "connected" | "error";
 type UserSettingsPanel = "novoUsuario" | "novoAfiliado" | "editarCadastros";
@@ -2047,9 +2055,21 @@ function WebhookMonitor({
   onClear: () => void;
 }) {
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
-  const selectedLogExists = logs.some((log) => log.id === selectedLogId);
-  const activeLogId = selectedLogExists ? selectedLogId : (logs[0]?.id ?? null);
-  const activeLog = logs.find((log) => log.id === activeLogId) || logs[0];
+  const [selectedWebhookUrl, setSelectedWebhookUrl] = useState<string | null>(
+    null,
+  );
+  const webhookUrlGroups = groupWebhookLogsByUrl(logs);
+  const activeWebhookGroup =
+    webhookUrlGroups.find((group) => group.url === selectedWebhookUrl) ||
+    webhookUrlGroups[0] ||
+    null;
+  const activeLogs = activeWebhookGroup?.logs || [];
+  const selectedLogExists = activeLogs.some((log) => log.id === selectedLogId);
+  const activeLogId = selectedLogExists
+    ? selectedLogId
+    : (activeLogs[0]?.id ?? null);
+  const activeLog =
+    activeLogs.find((log) => log.id === activeLogId) || activeLogs[0];
 
   return (
     <section className={styles.webhookMonitor}>
@@ -2077,8 +2097,108 @@ function WebhookMonitor({
         </div>
       </div>
 
-      {activeLog ? (
-        <WebhookLogItem log={activeLog} />
+      {activeWebhookGroup && activeLog ? (
+        <div className={styles.webhookUrlWorkspace}>
+          <div
+            className={styles.webhookUrlTabs}
+            role="tablist"
+            aria-label="URLs de destino dos webhooks Chatmix"
+          >
+            {webhookUrlGroups.map((group, index) => {
+              const isActive = group.url === activeWebhookGroup.url;
+              const tabId = webhookUrlTabId(group.url);
+
+              return (
+                <button
+                  key={group.url}
+                  id={tabId}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  aria-controls="chatmix-webhook-url-panel"
+                  className={
+                    isActive ? styles.webhookUrlTabActive : styles.webhookUrlTab
+                  }
+                  title={group.url}
+                  onClick={() => {
+                    setSelectedWebhookUrl(group.url);
+                    setSelectedLogId(null);
+                  }}
+                  onKeyDown={(event) => {
+                    let nextIndex: number | null = null;
+
+                    if (event.key === "ArrowRight") {
+                      nextIndex = (index + 1) % webhookUrlGroups.length;
+                    } else if (event.key === "ArrowLeft") {
+                      nextIndex =
+                        (index - 1 + webhookUrlGroups.length) %
+                        webhookUrlGroups.length;
+                    } else if (event.key === "Home") {
+                      nextIndex = 0;
+                    } else if (event.key === "End") {
+                      nextIndex = webhookUrlGroups.length - 1;
+                    }
+
+                    if (nextIndex === null) return;
+
+                    event.preventDefault();
+                    const nextGroup = webhookUrlGroups[nextIndex];
+                    setSelectedWebhookUrl(nextGroup.url);
+                    setSelectedLogId(null);
+                    document
+                      .getElementById(webhookUrlTabId(nextGroup.url))
+                      ?.focus();
+                  }}
+                >
+                  <span className={styles.webhookUrlTabLabel}>
+                    <FiGlobe aria-hidden="true" />
+                    <span>{group.url}</span>
+                  </span>
+                  <small>
+                    {group.logs.length}{" "}
+                    {group.logs.length === 1 ? "requisição" : "requisições"}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            id="chatmix-webhook-url-panel"
+            className={styles.webhookUrlPanel}
+            role="tabpanel"
+            aria-labelledby={webhookUrlTabId(activeWebhookGroup.url)}
+          >
+            <WebhookLogItem
+              log={activeLog}
+              webhookUrl={activeWebhookGroup.url}
+            />
+
+            {activeLogs.length > 1 && (
+              <div
+                className={styles.webhookHistory}
+                aria-label="Requisições recebidas nesta URL"
+              >
+                {activeLogs.slice(0, 10).map((log) => (
+                  <button
+                    key={log.id}
+                    type="button"
+                    className={
+                      activeLog?.id === log.id
+                        ? styles.webhookHistoryButtonActive
+                        : ""
+                    }
+                    onClick={() => setSelectedLogId(log.id)}
+                  >
+                    <strong>{webhookStatus(log)}</strong>
+                    <span>{formatDateTime(log.message.payload.receivedAt)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
         <div className={styles.webhookEmpty}>
           <strong>
@@ -2087,49 +2207,46 @@ function WebhookMonitor({
               : "Nenhum webhook salvo ainda."}
           </strong>
           <span>
-            Configure a URL http://72.62.8.85:3001/webhooks/chatmix no Chatmix e
-            deixe esta página aberta durante o teste.
+            Configure duas URLs no Chatmix e deixe esta página aberta durante
+            o teste.
+            <br />
+            Automações de atendimento:{" "}
+            <strong>
+              https://afiliadobackend.apphuka.cloud/webhooks/chatmix
+            </strong>
+            <br />
+            Posts gerais do canal:{" "}
+            <strong>
+              https://afiliadobackend.apphuka.cloud/webhooks/chatmix/canal
+            </strong>
           </span>
         </div>
       )}
 
-      {logs.length > 1 && (
-        <div className={styles.webhookHistory}>
-          {logs.slice(0, 10).map((log) => (
-            <button
-              key={log.id}
-              type="button"
-              className={
-                activeLog?.id === log.id
-                  ? styles.webhookHistoryButtonActive
-                  : ""
-              }
-              onClick={() => setSelectedLogId(log.id)}
-            >
-              <strong>{webhookStatus(log)}</strong>
-              <span>{formatDateTime(log.message.payload.receivedAt)}</span>
-            </button>
-          ))}
-        </div>
-      )}
     </section>
   );
 }
 
-function WebhookLogItem({ log }: { log: ChatmixWebhookLog }) {
+function WebhookLogItem({
+  log,
+  webhookUrl,
+}: {
+  log: ChatmixWebhookLog;
+  webhookUrl: string;
+}) {
   const payload = log.message.payload;
   const receivedAt = payload.receivedAt || log.message.emittedAt;
   const resultStatus = webhookStatus(log);
   const jsonToShow = {
-    raw: payload.raw,
-    query: payload.query,
-    result: payload.result,
+    raw: formatWebhookJsonValue(payload.raw),
+    query: formatWebhookJsonValue(payload.query),
+    result: formatWebhookJsonValue(payload.result),
   };
 
   return (
     <article className={styles.webhookInspector}>
       <div className={styles.requestTitle}>
-        <strong>POST /</strong>
+        <strong>POST {new URL(webhookUrl).pathname}</strong>
         <span>
           From Chatmix at {formatDateTime(receivedAt)}
           {payload.attendanceId ? ` | Atendimento ${payload.attendanceId}` : ""}
@@ -2153,7 +2270,7 @@ function WebhookLogItem({ log }: { log: ChatmixWebhookLog }) {
           </div>
           <div>
             <span>Webhook URL</span>
-            <strong>http://72.62.8.85:3001/webhooks/chatmix</strong>
+            <strong>{webhookUrl}</strong>
           </div>
         </div>
       </section>
@@ -2179,6 +2296,84 @@ function WebhookLogItem({ log }: { log: ChatmixWebhookLog }) {
 function webhookStatus(log: ChatmixWebhookLog) {
   const status = log.message.payload.result?.status;
   return typeof status === "string" ? status : "recebido";
+}
+
+function formatWebhookJsonValue(value: unknown): unknown {
+  if (typeof value === "string") {
+    const trimmedValue = value.trim();
+
+    if (trimmedValue.startsWith("{") || trimmedValue.startsWith("[")) {
+      try {
+        return formatWebhookJsonValue(JSON.parse(trimmedValue));
+      } catch {
+        return value;
+      }
+    }
+
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(formatWebhookJsonValue);
+  }
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entryValue]) => [
+        key,
+        formatWebhookJsonValue(entryValue),
+      ]),
+    );
+  }
+
+  return value;
+}
+
+function webhookUrlForLog(log: ChatmixWebhookLog) {
+  const storedUrl = log.message.payload.result?.webhookUrl;
+
+  if (typeof storedUrl !== "string") {
+    return DEFAULT_CHATMIX_WEBHOOK_URL;
+  }
+
+  try {
+    const url = new URL(storedUrl);
+
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return DEFAULT_CHATMIX_WEBHOOK_URL;
+    }
+
+    return `${url.origin}${url.pathname}`;
+  } catch {
+    return DEFAULT_CHATMIX_WEBHOOK_URL;
+  }
+}
+
+function groupWebhookLogsByUrl(logs: ChatmixWebhookLog[]) {
+  const groups = new Map<string, ChatmixWebhookLog[]>();
+
+  logs.forEach((log) => {
+    const url = webhookUrlForLog(log);
+    const matchingLogs = groups.get(url) || [];
+    matchingLogs.push(log);
+    groups.set(url, matchingLogs);
+  });
+
+  return Array.from(groups, ([url, groupedLogs]) => ({
+    url,
+    logs: groupedLogs,
+  }));
+}
+
+function webhookUrlTabId(url: string) {
+  let hash = 2166136261;
+
+  for (let index = 0; index < url.length; index += 1) {
+    hash ^= url.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return `chatmix-webhook-url-tab-${(hash >>> 0).toString(16)}`;
 }
 
 function normalizeStoredWebhookLog(
